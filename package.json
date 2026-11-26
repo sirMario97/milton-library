@@ -5,6 +5,11 @@
   "version": "0.2.0",
   "icon": "media/icon.png",
   "private": true,
+  "license": "MIT",
+  "author": {
+    "name": "Mario Muro",
+    "url": "https://github.com/sirMario97"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/sirMario97/Milton-Libary-Extension.git"

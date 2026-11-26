@@ -121,7 +121,6 @@ For the same reason, while an edge is being dragged the picture he already has i
 Packaging needs Node.js (`npx @vscode/vsce package`). Before that:
 
 - add a `publisher` to `package.json` and remove `"private": true`;
-- choose a licence for the code and add it as `LICENSE` (Open VSX requires one);
 - ask Croteam for its approval of the quoted lines, or take them out (`src/quotes.js`, and `SEALED` in `src/hidden.js`);
 - ask for it for the sounds taken from the game too, or take them out: deleting `media/sounds/game/` is enough, and Milton then uses the synthesised ones;
 - try the helper processes on macOS and Linux;

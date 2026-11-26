@@ -118,3 +118,9 @@ Node 22 is enough; without Node, VS Code's own runtime will do. The layout of th
 None of the quoted lines or sounds has Croteam's approval yet. It has to be asked for before the extension is published; if it is not given, they come out (see the checklist in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#before-publishing)).
 
 The same notice travels with the extension in [NOTICE.md](NOTICE.md). The research the project is based on, in Spanish, is in [docs/research/](docs/research/).
+
+## License
+
+The original parts of this project (its code, artwork, typeface and text) are released under the [MIT License](LICENSE), © 2026 Mario Muro (sirMario97).
+
+That licence does not cover, and cannot grant any right to, what belongs to Croteam: the lines quoted in `src/quotes.js` and `SEALED` in `src/hidden.js`, the sounds in `media/sounds/game/`, and the character of Milton and the world he comes from.

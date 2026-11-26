@@ -15,6 +15,7 @@
 - **What shows through.** One glitch in twenty (on average one every 40 minutes) lets a block of the Archive show for a couple of seconds where his eye was: a sentence with some of its words readable and the rest in hexadecimal. Twelve sentences of the extension's own, in both languages, and one hidden quotation from another Croteam game, all in bytes, which `milton.gameQuotes` takes away.
 - The **Milton** output channel now records what he says and why.
 - **Credits and rights.** The README, the new `NOTICE.md` and the extension's description say that *The Talos Principle*, Milton and the quoted lines are Croteam's, and that the author of the extension holds no rights to them. The same goes for the sounds taken from the game.
+- **Licence.** The project's own code, artwork, typeface and text are released under the MIT License.
 
 ### Changed
 
