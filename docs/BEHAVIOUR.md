@@ -3,6 +3,7 @@
 What he looks at, what he sounds like and how often he speaks, with the numbers behind each. The settings named here are listed in the [README](../README.md#settings).
 
 - [How he divides his attention](#how-he-divides-his-attention)
+- [Ranks and the certification](#ranks-and-the-certification)
 - [Sounds](#sounds)
 - [How often he speaks](#how-often-he-speaks)
 - [Lines from the game](#lines-from-the-game)
@@ -49,9 +50,38 @@ The helper reports the position in the system's units, which are not the panel's
 
 The first time the helper starts, Milton shows a notification that explains it, with a button to stop it.
 
+## Ranks and the certification
+
+In the game the terminal offers an administrator account "pending certification", the test ends in a refusal, and much later Milton grants the status with a piece of sophistry. Here it is the same in small, with questions of this project's own.
+
+| Rank | How it is reached | Its case |
+|---|---|---|
+| `guest` | everybody starts here | beige |
+| `candidate` | the first part of the certification, open after 3 days of use | dark blue |
+| `admin` | the second part, open after 5 more days of use | gold |
+| `founder` | not certified: given, with a key | black |
+
+A day of use is a day on which Milton was started, not a day on the calendar. A rank may choose its own case and those of the ranks below it; asked for one it does not have, Milton keeps the beige case and says why. He addresses you by your rank, and his start-up text shows it (`admin@local`).
+
+**How it goes.** When a part opens, Milton offers it a few seconds after he has started: "Begin?", "Yes" or "Later". "Later" is taken for an answer until the next day. **Milton: Apply for Certification** asks for it by name, and says how many days are left if it is too soon.
+
+<p align="center">
+  <img src="images/question.png" width="440" alt="A question on Milton's screen with three numbered answers, the second one lit">
+</p>
+
+- He says each question, and then the answers to pick from take his screen, numbered. Pick one with a click, with its number, or with the arrow keys and Enter (click his panel first so that it has the keyboard).
+- As in the game, the answer picked is then typed in as if by hand, key by key, before it is sent.
+- **Part one** is five questions out of eight. No answer is right; all are filed. It ends with the application turned down, and you are a candidate.
+- **Part two** asks about the same five things from another side and compares each answer with the one on file. However many contradictions he finds, he finds in the number a reason to grant the status.
+- A question left unanswered for two minutes is taken down, and the application with it; nothing is lost but the answers so far. While he waits for an answer he makes no other remarks.
+
+**Founder.** A founder has every case from the start, and can still take the certification. The rank is given with a key, typed into **Milton: Enter Founder Key**; the same key works on any machine. Keys are handed out by the author; the extension only knows their fingerprints. The lock is an honest one, not a strong one: the code is open, and anyone who wants the black case badly enough can have it.
+
+**What is kept.** The rank, the days counted and the answers of part one, in VS Code's local storage; with Settings Sync on they follow you to your other machines. **Milton: Show user.prof** has him say what he has on file, and **Milton: Erase user.prof** erases it, founder status included.
+
 ## Sounds
 
-Milton has four sounds:
+Milton has seven sounds:
 
 | Sound | When it is heard |
 |---|---|
@@ -59,17 +89,20 @@ Milton has four sounds:
 | Switch-off | when he is switched off |
 | Eye movement | when he blinks, when his look changes, when his eye opens, and when he dozes off and wakes |
 | Letter | a blip for every letter he writes; spaces are silent |
+| Prompt | two notes when he has asked something and the answers go up |
+| Pick | a click when an answer is picked |
+| Answer key | a tap for each key as that answer is typed in, and one more for the key that sends it |
 
-He has two voices. One is for the switch-on, the switch-off and the letters, and it says one thing at a time: a switch cuts off whatever he was writing. The other is his eye's, which is heard while he writes too. Two gestures in a row (a blink and a frown at once) sound as one, and his eye keeps quiet while a switch sound is playing. Asleep he makes no sound. With several Miltons in sight only one is heard.
+He has two voices. One is for the switch-on, the switch-off, the letters and the keys of an answer, and it says one thing at a time: a switch cuts off whatever he was writing. The other is his eye's, which is heard while he writes too; the prompt and the pick use it as well. Two gestures in a row (a blink and a frown at once) sound as one, and his eye keeps quiet while a switch sound is playing. Asleep he makes no sound. With several Miltons in sight only one is heard.
 
-**Where they come from.** There are two sets of the same four sounds, and `milton.gameSounds` chooses between them:
+**Where they come from.** There are two sets of the same seven sounds, and `milton.gameSounds` chooses between them:
 
-- **From the game** (the default). They are cut from recordings of *The Talos Principle* made by the author of this project: the terminal as it is used, the low beep it gives when its eye moves, the high blip that sounds while it prints text, and the terminal as it is left. The recordings also carry the game's music, wind and footsteps. To take those out, only the frequencies that stand out above the background are kept for each sound, the background being measured in the moments before and after it; below 1 kHz, where the music is, the switch-off sound is left with nothing. The letter blip is the average of the fourteen that sound in the recording, which turned out to be identical. They belong to Croteam: see [Credits and rights](../README.md#credits-and-rights).
-- **Synthesised** for this extension, in the manner of a tube monitor: the click of the relay, the thump and hum of the tube charging, the rising whine, a beep; and a short buzz for the eye and a blip for the letters. They are recordings of nothing.
+- **From the game** (the default). They are cut from recordings of *The Talos Principle* made by the author of this project: the terminal as it is used, the low beep it gives when its eye moves, the high blip that sounds while it prints text, the terminal as it is left, and a conversation with it: the two notes with which it waits for an answer, the click of one being picked, and the taps of that answer being typed in. The recordings also carry the game's music, wind and footsteps. To take those out, only the frequencies that stand out above the background are kept for each sound, the background being measured in the moments before and after it; below 1 kHz, where the music is, the switch-off sound is left with nothing. The letter blip is the average of the fourteen that sound in the recording, which turned out to be identical. They belong to Croteam: see [Credits and rights](../README.md#credits-and-rights).
+- **Synthesised** for this extension, in the manner of a tube monitor: the click of the relay, the thump and hum of the tube charging, the rising whine, a beep; a short buzz for the eye and a blip for the letters; two notes, a tick and a tap for the answers. They are recordings of nothing.
 
 **He writes at the pace of the game.** In the game the terminal blips every 67 ms while it prints. Milton writes at that pace, 15 letters a second, so that each letter has its own. The start-up text goes by much faster and blips at that same pace, with a pause at the end of each line, as it sounds in the game.
 
-**Volume.** `milton.soundVolume` is the overall volume. The eye's beep and the letters' blip are a good deal quieter than a switch, because they are heard all day; `milton.movementVolume` and `milton.typingVolume` turn each up or down: `100` is as they come, `0` silences them and the most is `200`.
+**Volume.** `milton.soundVolume` is the overall volume. The eye's beep and the letters' blip are a good deal quieter than a switch, because they are heard all day; `milton.movementVolume` and `milton.typingVolume` (which also governs the keys of an answer) turn each up or down: `100` is as they come, `0` silences them and the most is `200`.
 
 **Sounds of your own.** Name the files in the `milton.soundFiles` setting:
 
@@ -78,11 +111,14 @@ He has two voices. One is for the switch-on, the switch-off and the letters, and
   "powerOn": "C:\\Users\\you\\Sounds\\on.wav",
   "powerOff": "C:\\Users\\you\\Sounds\\off.wav",
   "move": "C:\\Users\\you\\Sounds\\eye.wav",
-  "key": "C:\\Users\\you\\Sounds\\letter.wav"
+  "key": "C:\\Users\\you\\Sounds\\letter.wav",
+  "prompt": "C:\\Users\\you\\Sounds\\prompt.wav",
+  "select": "C:\\Users\\you\\Sounds\\pick.wav",
+  "reply": "C:\\Users\\you\\Sounds\\answer-key.wav"
 }
 ```
 
-The files stay on your machine; the extension does not distribute them. `WAV` (16-bit PCM) is the one to use: it works on every system and respects the volume, and for `key` it is required. Other formats depend on each system's player (`MP3` on Windows and macOS, `OGG` on Linux) and are untested.
+The files stay on your machine; the extension does not distribute them. `WAV` (16-bit PCM) is the one to use: it works on every system and respects the volume, and for `key` and `reply` it is required. Other formats depend on each system's player (`MP3` on Windows and macOS, `OGG` on Linux) and are untested.
 
 **Who plays them.** The operating system (PowerShell on Windows, `afplay` on macOS, `paplay`, `pw-play` or `aplay` on Linux), not the panel: VS Code does not let a panel make a sound until it has been clicked, and the start-up would be mute. On Windows, PowerShell takes some three tenths of a second to start, too long for a blip that goes with a letter; so it is started at the beginning and kept open, and each sound after that starts within about 10 ms. There are two such processes, one for each voice, because a Windows program plays one sound at a time and it is the system that mixes what different programs play; that is how the eye's beep is heard over the letters without cutting them off. They close after two minutes without a sound and when Milton is switched off. On macOS and Linux the player is started for each sound, and that is **untested**.
 

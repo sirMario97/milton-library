@@ -174,6 +174,19 @@
           h,
           q: 'id=k' + i + '&leak=' + encodeURIComponent(text) + (sealed ? '&sealed=1' : '') + '&t=' + (t || 1),
         })),
+        // a question of the certification, with its answers to pick from
+        menu: [
+          ['sidebar', 337, 199, 'A program passes all its tests. Is it correct?', 'Yes|No|It depends', 1],
+          ['sidebar es', 337, 199, '¿Quién tiene la culpa de un error?', 'El autor|La máquina', -1],
+          ['panel', 300, 250, 'Can a program be a person?', 'Yes|No|It depends', 0],
+          ['large', 420, 350, 'Si te lo pidiera con educación, ¿me tratarías como a una persona?', 'Sí|No|Depende', 2],
+          ['small', 206, 176, 'Is software ever finished?', 'Yes|No', -1],
+        ].map(([label, w, h, ask, options, hover], i) => ({
+          label,
+          w,
+          h,
+          q: 'id=m' + i + '&ask=' + encodeURIComponent(ask) + '&menu=' + encodeURIComponent(options) + (hover >= 0 ? '&hover=' + hover : '') + '&t=0.3',
+        })),
         far: [
           ['far right-up', 1400, -300],
           ['far right-down', 1400, 700],

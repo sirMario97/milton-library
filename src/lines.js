@@ -19,7 +19,9 @@
  *   - Keep it short. The screen is about 21 characters wide and three lines
  *     tall; anything over ~60 characters is shown in pages.
  *
- * Placeholders: {n} {code} {min} {h} {sessions} {todos} are filled in by the
+ * Placeholders: {rank} is what he calls the user (guest, candidate, admin,
+ * founder: see standing.js) and {login} the same as an account name;
+ * {n} {code} {min} {h} {sessions} {todos} are filled in by the
  * caller; {s} is the English plural of {n} and {es} the Spanish one.
  */
 
@@ -30,18 +32,18 @@ const en = {
     'Network drives... Error: no one is out there.',
     'Milton Library Assistant... loaded.',
     'Plain language interface... on.',
-    'Support session open.',
+    'Support session open: {login}@local.',
   ],
-  greetFirst: ['Hello, guest. How can I help you today?'],
+  greetFirst: ['Hello, {rank}. How can I help you today?'],
   greet: [
-    'Hello again, guest.',
+    'Hello again, {rank}.',
     "Ah, you're back. I had started to enjoy the quiet.",
     'There you are. The archive and I were just discussing you.',
-    'Hello, guest. Session {sessions}. One of us is counting.',
-    'Hello, guest. Is there something you would like help with? Rhetorical.',
+    'Hello, {rank}. Session {sessions}. One of us is counting.',
+    'Hello, {rank}. Is there something you would like help with? Rhetorical.',
   ],
-  greetMorning: ['Good morning, guest. Optimistic of you.'],
-  greetNight: ["Working late, guest? The archive never closes. More's the pity."],
+  greetMorning: ['Good morning, {rank}. Optimistic of you.'],
+  greetNight: ["Working late, {rank}? The archive never closes. More's the pity."],
   resume: ['You hid the panel. I was still here.', 'Hiding me does not close the session.'],
   poke: [
     'Yes? I am an assistant. Assistance is implied, not guaranteed.',
@@ -156,18 +158,18 @@ const es = {
     'Unidades de red... Error: ahí fuera no hay nadie.',
     'Milton Library Assistant... cargado.',
     'Interfaz de lenguaje natural... activa.',
-    'Sesión de soporte abierta.',
+    'Sesión de soporte abierta: {login}@local.',
   ],
-  greetFirst: ['Hola, invitado. ¿En qué puedo ayudarte hoy?'],
+  greetFirst: ['Hola, {rank}. ¿En qué puedo ayudarte hoy?'],
   greet: [
-    'Hola de nuevo, invitado.',
+    'Hola de nuevo, {rank}.',
     'Ah, has vuelto. Empezaba a disfrutar del silencio.',
     'Ahí estás. El archivo y yo hablábamos de ti.',
-    'Hola, invitado. Sesión {sessions}. Uno de los dos lleva la cuenta.',
-    'Hola, invitado. ¿Necesitas ayuda con algo? Es una pregunta retórica.',
+    'Hola, {rank}. Sesión {sessions}. Uno de los dos lleva la cuenta.',
+    'Hola, {rank}. ¿Necesitas ayuda con algo? Es una pregunta retórica.',
   ],
-  greetMorning: ['Buenos días, invitado. Qué optimista.'],
-  greetNight: ['¿Trabajando tarde, invitado? El archivo nunca cierra. Por desgracia.'],
+  greetMorning: ['Buenos días, {rank}. Qué optimista.'],
+  greetNight: ['¿Trabajando tarde, {rank}? El archivo nunca cierra. Por desgracia.'],
   resume: ['Ocultaste el panel. Yo seguía aquí.', 'Ocultarme no cierra la sesión.'],
   poke: [
     '¿Sí? Soy un asistente. La asistencia se sobreentiende, no se garantiza.',

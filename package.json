@@ -121,6 +121,36 @@
         "title": "%command.powerOn%",
         "category": "Milton",
         "icon": "$(play-circle)"
+      },
+      {
+        "command": "milton.certify",
+        "title": "%command.certify%",
+        "category": "Milton",
+        "icon": "$(mortar-board)"
+      },
+      {
+        "command": "milton.pickCase",
+        "title": "%command.pickCase%",
+        "category": "Milton",
+        "icon": "$(symbol-color)"
+      },
+      {
+        "command": "milton.profile",
+        "title": "%command.profile%",
+        "category": "Milton",
+        "icon": "$(account)"
+      },
+      {
+        "command": "milton.founderKey",
+        "title": "%command.founderKey%",
+        "category": "Milton",
+        "icon": "$(key)"
+      },
+      {
+        "command": "milton.resetProfile",
+        "title": "%command.resetProfile%",
+        "category": "Milton",
+        "icon": "$(trash)"
       }
     ],
     "menus": {
@@ -177,6 +207,21 @@
           "command": "milton.reboot",
           "when": "view == milton.terminal",
           "group": "milton@2"
+        },
+        {
+          "command": "milton.certify",
+          "when": "view == milton.terminal",
+          "group": "milton@3"
+        },
+        {
+          "command": "milton.pickCase",
+          "when": "view == milton.terminal",
+          "group": "milton@4"
+        },
+        {
+          "command": "milton.profile",
+          "when": "view == milton.terminal",
+          "group": "milton@5"
         }
       ]
     },
@@ -354,6 +399,14 @@
             "key": {
               "type": "string",
               "description": "%config.soundFiles.key%"
+            },
+            "prompt": {
+              "type": "string",
+              "description": "%config.soundFiles.prompt%"
+            },
+            "select": {
+              "type": "string",
+              "description": "%config.soundFiles.select%"
             }
           },
           "markdownDescription": "%config.soundFiles%"

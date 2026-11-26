@@ -7,6 +7,7 @@
  *   phosphor  cream | green | amber | blue
  *   case      classic | blue | gold | black
  *   leak      a sentence to let through a glitch; sealed=1 shows it as bytes only
+ *   menu      answers to pick from, "Yes|No"; ask = the question above them; hover = the one under the pointer
  *   eye       ascii | human | serpent
  *   fx        0 disables CRT effects
  *   caption   1 shows the caption
@@ -113,8 +114,13 @@
   if (q.get('sleep') === '1') D.message({ type: 'sleep' });
   if (q.get('glitch') === '1') D.startGlitch(1e6);
   if (q.has('leak')) D.showFragment(0); // on the glass from 0.22 s to 2.8 s after this
+  if (q.has('menu')) D.message({ type: 'menu', id: 'photo', question: q.get('ask') || '', options: q.get('menu').split('|') });
 
   D.advance(num('t', 1.5));
+  if (q.has('hover')) {
+    D.menu.hover = num('hover', -1);
+    D.advance(0);
+  }
 
   if (q.has('off')) {
     // switch off and stop the clock this many seconds into it

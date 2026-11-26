@@ -39,10 +39,16 @@
       <button data-play="powerOff">Play switch-off</button>
       <button data-play="move">Play eye movement</button>
       <button data-play="key">Play letter</button>
+      <button data-play="prompt">Play prompt</button>
+      <button data-play="select">Play pick</button>
+      <button data-play="reply">Play answer key</button>
       <a id="dl-powerOn" download="power-on.wav">power-on.wav</a> ·
       <a id="dl-powerOff" download="power-off.wav">power-off.wav</a> ·
       <a id="dl-move" download="move.wav">move.wav</a> ·
-      <a id="dl-key" download="key.wav">key.wav</a>
+      <a id="dl-key" download="key.wav">key.wav</a> ·
+      <a id="dl-prompt" download="prompt.wav">prompt.wav</a> ·
+      <a id="dl-select" download="select.wav">select.wav</a> ·
+      <a id="dl-reply" download="reply.wav">reply.wav</a>
     </p>
     <pre id="out">rendering…</pre>
     <script>
@@ -125,8 +131,23 @@
         key(ac, out, t) {
           tone(ac, out, t, 'square', [[0, 1760], [0.022, 1760]], [[0.002, 0.3], [0.018, 0.3], [0.024, 0]]);
         },
+        // he has finished and waits for an answer: two notes, the second lower
+        prompt(ac, out, t) {
+          tone(ac, out, t, 'square', [[0, 1047], [0.1, 1047]], [[0.004, 0.25], [0.092, 0.25], [0.104, 0]]);
+          tone(ac, out, t + 0.11, 'square', [[0, 784], [0.13, 784]], [[0.004, 0.25], [0.118, 0.25], [0.134, 0]]);
+        },
+        // a line is picked: a dry tick
+        select(ac, out, t) {
+          hiss(ac, out, t, 'bandpass', 6500, [[0.001, 0.5], [0.012, 0.12], [0.03, 0]]);
+          tone(ac, out, t, 'square', [[0, 2200], [0.03, 1400]], [[0.001, 0.2], [0.02, 0.1], [0.035, 0]]);
+        },
+        // one key of the answer being typed in: a soft tap
+        reply(ac, out, t) {
+          hiss(ac, out, t, 'bandpass', 2600, [[0.001, 0.4], [0.007, 0.12], [0.02, 0]]);
+          tone(ac, out, t, 'sine', [[0, 190], [0.02, 120]], [[0.001, 0.25], [0.012, 0.1], [0.024, 0]]);
+        },
       };
-      const FILES = { powerOn: 'power-on.wav', powerOff: 'power-off.wav', move: 'move.wav', key: 'key.wav' };
+      const FILES = { powerOn: 'power-on.wav', powerOff: 'power-off.wav', move: 'move.wav', key: 'key.wav', prompt: 'prompt.wav', select: 'select.wav', reply: 'reply.wav' };
 
       /** Mono 16-bit PCM in a RIFF container. */
       function wav(samples) {

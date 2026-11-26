@@ -60,7 +60,7 @@ async function run() {
 
   await check('all commands are registered', async () => {
     const commands = await vscode.commands.getCommands(true);
-    const expected = ['show', 'speak', 'openPanel', 'toggleGlobalTracking', 'stopGlobalTracking', 'startGlobalTracking', 'reboot', 'power', 'powerOff', 'powerOn', 'terminal.focus'];
+    const expected = ['show', 'speak', 'openPanel', 'toggleGlobalTracking', 'stopGlobalTracking', 'startGlobalTracking', 'reboot', 'power', 'powerOff', 'powerOn', 'certify', 'pickCase', 'profile', 'founderKey', 'resetProfile', 'terminal.focus'];
     for (const id of expected) {
       assert.ok(commands.includes('milton.' + id), 'missing command milton.' + id);
     }
@@ -458,6 +458,15 @@ async function run() {
       const before = await tools.look();
       assert.strictEqual(before.caseColor, 'classic');
       assert.deepStrictEqual(before.pixel, [238, 231, 210], 'the beige of the game');
+      // a colour belongs to a rank: a guest who asks for gold keeps the beige and is told why
+      await waitFor('him to finish what he was saying', async () => !(await tools.look()).speaking, 40000);
+      await config.update('caseColor', 'gold', vscode.ConfigurationTarget.Global);
+      await waitFor('his refusal', () => controller.lastSaid && /requires admin status/.test(controller.lastSaid.text), 5000);
+      assert.deepStrictEqual((await tools.look()).pixel, [238, 231, 210], 'a guest does not get the gold case');
+      // the rest of this check is done as a founder, who has them all
+      controller.standing.override = () => 'founder';
+      controller.onRank('founder');
+      await waitFor('the gold case, now that his rank has it', painted([255, 243, 186]), 5000);
       const colours = [];
       for (const [name, rgb] of [['blue', [118, 150, 202]], ['black', [100, 102, 110]], ['gold', [255, 243, 186]]]) {
         await config.update('caseColor', name, vscode.ConfigurationTarget.Global);
@@ -504,7 +513,47 @@ async function run() {
       return 'cases ' + colours.join(', ') + '; on a screen of ' + back.screen + ': ' + decoded.join('  |  ');
     } finally {
       await config.update('caseColor', undefined, vscode.ConfigurationTarget.Global);
+      controller.standing.override = () => undefined;
+      controller.onRank(controller.standing.rank);
       tools.close();
+    }
+  });
+
+  await check('a question of the certification is asked on his screen and answered there with a click', async () => {
+    if (!devtools.port) return 'skipped: needs --remote-debugging-port and MILTON_CDP_PORT';
+    const tools = await devtools.connect();
+    const sounds = controller.sounds;
+    const standing = controller.standing;
+    const cert = controller.certification;
+    try {
+      await waitFor('him to finish what he was saying', async () => !(await tools.look()).speaking, 40000);
+      await quiet();
+      const before = Object.assign({}, sounds.counts);
+      standing.state.days = 99; // its time has come
+      assert.strictEqual(cert.start(), true);
+      const first = cert.pending;
+      const up = await waitFor('the answers to go up', async () => {
+        const now = await tools.menu();
+        return now && now.open && now;
+      }, 40000);
+      assert.strictEqual(up.id, first);
+      await waitFor('the two notes he waits with', () => sounds.counts.prompt > before.prompt, 3000);
+      const frame = (await tools.workbench()).frames[0];
+      await tools.mouse(frame.x + up.x, frame.y + up.y);
+      await sleep(150);
+      await tools.mouse(frame.x + up.x, frame.y + up.y, 'press');
+      await tools.mouse(frame.x + up.x, frame.y + up.y, 'release');
+      await waitFor('the answer to be typed in and the next question asked', () => cert.pending && cert.pending !== first, 8000);
+      assert.strictEqual(sounds.counts.select, before.select + 1, 'the click of the answer');
+      assert.strictEqual(sounds.counts.reply, before.reply + 1, 'the keys of the answer being typed in');
+      const answers = up.lines.filter((line) => /^\d /.test(line)).join(' / ');
+      return 'asked ' + first + ' with ' + answers + '; a click on the first, typed in with ' + sounds.lasts.reply.letters + ' keys; then ' + cert.pending;
+    } finally {
+      cert.cancel();
+      standing.reset();
+      standing.visit();
+      tools.close();
+      await quiet();
     }
   });
 

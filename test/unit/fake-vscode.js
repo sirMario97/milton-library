@@ -32,6 +32,8 @@ function makeVscode() {
     __statusItems: [],
     __context: {},
     __answer: null,
+    __pick: null,
+    __input: null,
     env: { language: 'en' },
     Uri: {
       joinPath: (base, ...parts) => {
@@ -40,6 +42,7 @@ function makeVscode() {
       },
     },
     ViewColumn: { Beside: -2 },
+    ExtensionMode: { Production: 1, Development: 2, Test: 3 },
     ConfigurationTarget: { Global: 1 },
     DiagnosticSeverity: { Error: 0, Warning: 1 },
     StatusBarAlignment: { Left: 1, Right: 2 },
@@ -67,10 +70,15 @@ function makeVscode() {
         // a test can decide which button gets pressed
         return vscode.__answer ? vscode.__answer(text, buttons) : undefined;
       },
-      showWarningMessage: async (text) => {
+      showWarningMessage: async (text, ...rest) => {
         vscode.__messages.push(text);
-        return undefined;
+        // a modal one comes with its options first, then the buttons
+        const buttons = rest.filter((item) => typeof item === 'string');
+        return buttons.length && vscode.__answer ? vscode.__answer(text, buttons) : undefined;
       },
+      // a test decides what gets picked from a list, and what gets typed into a box
+      showQuickPick: async (items, options) => (vscode.__pick ? vscode.__pick(items, options) : undefined),
+      showInputBox: async (options) => (vscode.__input ? vscode.__input(options) : undefined),
       onDidChangeTextEditorSelection: emitter(),
       onDidChangeTextEditorVisibleRanges: emitter(),
       onDidChangeActiveTextEditor: emitter(),
@@ -154,7 +162,12 @@ function makeContext() {
     extensionUri: { scheme: 'file', path: root, fsPath: root },
     globalStorageUri: { scheme: 'file', fsPath: require('path').join(require('os').tmpdir(), 'milton-unit-storage') },
     subscriptions: [],
+    extensionMode: 3, // ExtensionMode.Test
     globalState: {
+      synced: [],
+      setKeysForSync(keys) {
+        this.synced = keys.slice();
+      },
       get: (key, fallback) => (store.has(key) ? store.get(key) : fallback),
       update: async (key, value) => {
         store.set(key, value);

@@ -66,12 +66,18 @@ class Brain {
    * @param {(line: {text: string, mood: string, glitch: boolean, event: string}) => void} opts.say
    * @param {{get: (key: string, fallback?: any) => any, update: (key: string, value: any) => any}} opts.memory
    *        persistent storage (the extension's globalState); Milton's "user.prof"
+   * @param {() => string} [opts.rank] what to call the user: "guest" unless told otherwise
+   * @param {() => string} [opts.login] the same as an account name, in no particular language
+   * @param {() => boolean} [opts.busy] he is waiting for an answer to a question: nothing else gets said
    * @param {() => number} [opts.now] milliseconds; injectable for tests
    * @param {() => number} [opts.random]
    */
   constructor(opts) {
     this.say = opts.say;
     this.memory = opts.memory;
+    this.rank = opts.rank || (() => (this.language === 'es' ? 'invitado' : 'guest'));
+    this.login = opts.login || (() => 'guest');
+    this.busy = opts.busy || (() => false);
     this.now = opts.now || (() => Date.now());
     this.random = opts.random || Math.random;
     this.language = 'en';
@@ -104,7 +110,13 @@ class Brain {
   }
 
   bootLines() {
-    return LINES[this.language].boot.slice();
+    return LINES[this.language].boot.map((line) => format(line, { login: this.login() }));
+  }
+
+  /** Forget everything counted about the user. */
+  resetProfile() {
+    this.profile = { sessions: 1, pokes: 0, todos: 0, errorSaves: 0 };
+    this.memory.update('milton.profile', this.profile);
   }
 
   /** The greeting for a freshly started terminal. */
@@ -136,7 +148,7 @@ class Brain {
    */
   consider(event, vars) {
     const spec = EVENTS[event];
-    if (!spec) return null;
+    if (!spec || this.busy()) return null;
     const level = CHATTINESS[this.chattiness] || CHATTINESS.normal;
     const now = this.now();
 
@@ -184,7 +196,7 @@ class Brain {
     if (!text) return null;
     return {
       event,
-      text: quote ? text : format(text, Object.assign({}, this.profile, vars)),
+      text: quote ? text : format(text, Object.assign({ rank: this.rank() }, this.profile, vars)),
       mood: spec.mood || 'neutral',
       glitch: !!spec.glitch,
       quote,

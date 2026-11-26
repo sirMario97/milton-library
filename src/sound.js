@@ -6,7 +6,9 @@ const path = require('path');
 
 /*
  * Milton's sounds: switching on, switching off, the beep his eye makes when
- * it moves, and the blip of each letter he writes.
+ * it moves, the blip of each letter he writes, the two notes with which he
+ * waits for an answer, the click of one being picked, and the tap of each
+ * key as that answer is typed in.
  *
  * They are played by the operating system, from the extension host, and not
  * by the webview: a page inside VS Code may not make a sound until it has
@@ -33,13 +35,13 @@ const path = require('path');
  * each of those moments is made here and played once (see renderTyping).
  * That keeps the rhythm exact whatever the delays.
  *
- * There are two sets of the same four sounds in media/sounds/: "game", cut
+ * There are two sets of the same seven sounds in media/sounds/: "game", cut
  * out of recordings of The Talos Principle, and "synth", synthesised for
  * this project (see test/harness/render-sounds.js). milton.soundFiles
  * replaces any of them with a file of the user's own.
  */
 
-const BUILT_IN = { powerOn: 'power-on.wav', powerOff: 'power-off.wav', move: 'move.wav', key: 'key.wav' };
+const BUILT_IN = { powerOn: 'power-on.wav', powerOff: 'power-off.wav', move: 'move.wav', key: 'key.wav', prompt: 'prompt.wav', select: 'select.wav', reply: 'reply.wav' };
 const SETS = ['game', 'synth'];
 
 /**
@@ -47,13 +49,14 @@ const SETS = ['game', 'synth'];
  * level; a sound heard with every blink and every letter has to sit well
  * below one heard twice a day.
  */
-const MIX = { powerOn: 1, powerOff: 1, move: 0.15, key: 0.08 };
+// (in the game the prompt is some 2.4 times as loud as the eye's beep and the click 1.7 times; here a little less)
+const MIX = { powerOn: 1, powerOff: 1, move: 0.15, key: 0.08, prompt: 0.3, select: 0.22, reply: 0.07 };
 
 /**
  * Which voice each sound is played on.
  * @type {Record<string, 'voice' | 'eye'>}
  */
-const CHANNEL = { powerOn: 'voice', powerOff: 'voice', key: 'voice', move: 'eye' };
+const CHANNEL = { powerOn: 'voice', powerOff: 'voice', key: 'voice', reply: 'voice', move: 'eye', prompt: 'eye', select: 'eye' };
 
 /** On the first voice a switch outranks his writing: it cuts it short and is never cut short by it. */
 const RANK = { key: 2, powerOn: 3, powerOff: 3 };
@@ -382,7 +385,7 @@ class SoundPlayer {
     /** what was played last (of all, and of each kind), and how many of each; for the tests */
     this.last = null;
     this.lasts = {};
-    this.counts = { powerOn: 0, powerOff: 0, move: 0, key: 0, skipped: 0 };
+    this.counts = { powerOn: 0, powerOff: 0, move: 0, key: 0, reply: 0, prompt: 0, select: 0, skipped: 0 };
   }
 
   static get names() {
@@ -409,7 +412,7 @@ class SoundPlayer {
    * Play one of the sounds. Resolves with 0 once it is playing (on systems
    * with one process per sound: once it has ended), with another number if
    * the player failed, or with null when nothing was started.
-   * @param {'powerOn' | 'powerOff' | 'move'} name
+   * @param {'powerOn' | 'powerOff' | 'move' | 'prompt' | 'select'} name
    * @param {{volume?: number, file?: string, set?: string}} [opts] volume 1 = full; file = the user's own sound
    * @returns {Promise<number | null>}
    */
@@ -417,19 +420,21 @@ class SoundPlayer {
     opts = opts || {};
     const volume = Math.max(0, (opts.volume !== undefined ? Number(opts.volume) : 1) * (MIX[name] || 0));
     // (the letters have their own way in, type(): a caller that asks for one here gets nothing)
-    if (!BUILT_IN[name] || /** @type {string} */ (name) === 'key' || !(volume > 0)) return null;
+    if (!BUILT_IN[name] || ['key', 'reply'].includes(name) || !(volume > 0)) return null;
     const now = Date.now();
-    if (name === 'move') {
-      // His eye has a voice of its own and is heard over his writing. It keeps
-      // out of a switch being thrown, and does not repeat itself at once.
-      if (this.outranked(RANK.powerOn) || now - this.lastMoveAt < MOVE_GAP_MS) {
+    if (CHANNEL[name] === 'eye') {
+      // His eye has a voice of its own and is heard over his writing; the
+      // sounds of an answer being asked for and given use it too. It keeps
+      // out of a switch being thrown, and his eye does not beep twice in a
+      // row, nor on top of one of those.
+      if (this.outranked(RANK.powerOn) || (name === 'move' && now - this.lastMoveAt < MOVE_GAP_MS)) {
         this.counts.skipped++;
         return null;
       }
       this.lastMoveAt = now;
       const prepared = await this.prepare(name, await this.source(name, opts), volume);
       this.note({ name, source: prepared.source, file: prepared.file, volume });
-      return this.run(prepared.file, prepared.volume, CHANNEL.move);
+      return this.run(prepared.file, prepared.volume, CHANNEL[name]);
     }
     this.typingAsk++; // a typing track still being made is too late now
     const mine = (this.busy = { rank: RANK[name], until: Infinity });
@@ -443,18 +448,20 @@ class SoundPlayer {
   /**
    * Play the letters of a stretch of writing: a blip at each of the moments
    * given. Waits for a switch-on sound to end first, and then plays only
-   * what is left.
+   * what is left. With `sound: 'reply'` the stretch is an answer being typed
+   * in, and each moment a tap of a key.
    * @param {number[]} onsetsMs counted from `elapsed` milliseconds ago
-   * @param {{volume?: number, file?: string, set?: string, elapsed?: number}} [opts]
+   * @param {{volume?: number, file?: string, set?: string, elapsed?: number, sound?: 'key' | 'reply'}} [opts]
    * @returns {Promise<number | null>}
    */
   async type(onsetsMs, opts) {
     opts = opts || {};
-    const gain = Math.max(0, (opts.volume !== undefined ? Number(opts.volume) : 1) * MIX.key);
+    const sound = opts.sound === 'reply' ? 'reply' : 'key';
+    const gain = Math.max(0, (opts.volume !== undefined ? Number(opts.volume) : 1) * MIX[sound]);
     if (!Array.isArray(onsetsMs) || !onsetsMs.length || !(gain > 0)) return null;
     const asked = Date.now() - Math.max(0, Math.min(1000, Number(opts.elapsed) || 0));
     const turn = ++this.typingAsk;
-    const key = await this.keySample(await this.source('key', opts), opts);
+    const key = await this.keySample(await this.source(sound, opts), opts, sound);
     if (!key) return null;
     // a switch is sounding: wait for it, within reason
     while (this.outranked(RANK.powerOn) && Date.now() - asked < 3000) {
@@ -475,7 +482,7 @@ class SoundPlayer {
     }
     if (turn !== this.typingAsk) return null;
     const mine = (this.busy = { rank: RANK.key, until: Infinity });
-    this.note({ name: 'key', source: key.file, file, volume: gain, letters: left.length, late, seconds: track.seconds });
+    this.note({ name: sound, source: key.file, file, volume: gain, letters: left.length, late, seconds: track.seconds });
     const code = await this.run(file, 1, CHANNEL.key);
     if (this.busy === mine) mine.until = code === 0 && this.viaHelper(file, CHANNEL.key) ? Date.now() + track.seconds * 1000 : 0;
     return code;
@@ -500,7 +507,7 @@ class SoundPlayer {
   }
 
   /** The blip of one letter, read once per file. Falls back to the built-in one if the user's cannot be read. */
-  async keySample(file, opts) {
+  async keySample(file, opts, sound = 'key') {
     let key = this.keys.get(file);
     if (key === undefined) {
       try {
@@ -512,8 +519,8 @@ class SoundPlayer {
       if (!key) this.log.warn('the letter sound must be a 16-bit WAV file: ' + file);
       this.keys.set(file, key);
     }
-    const builtIn = this.builtIn('key', opts && opts.set);
-    return key || (file === builtIn ? null : this.keySample(builtIn, opts));
+    const builtIn = this.builtIn(sound, opts && opts.set);
+    return key || (file === builtIn ? null : this.keySample(builtIn, opts, sound));
   }
 
   /**

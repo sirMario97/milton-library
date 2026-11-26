@@ -333,6 +333,88 @@
           show('power off', v2, 5.1, 6.0, y, 1700);
           await DSP.save('power-off.wav', DSP.wav(y));
         }
+
+        // The third recording: a conversation with the terminal, answered by picking a line.
+        const wantsThird = !only || only === 'prompt' || only === 'select';
+        const v3 = wantsThird ? DSP.mono(await DSP.load('media/original recording/milton_3.mp4')) : null;
+
+        /* ------------------------------------------------------------ prompt */
+        if (!only || only === 'prompt') {
+          // Two notes, one after the other, when the terminal has finished writing and waits
+          // for an answer. Wind hisses behind it between 4 and 6 kHz and grows louder after
+          // it; the notes and their overtones lie below that.
+          const t0 = num('p0', 4.655);
+          const t1 = num('p1', 4.935);
+          const top = num('ptop', 3800);
+          let y = clean({
+            x: v3,
+            t0,
+            t1,
+            before: [[4.22, 4.63]],
+            after: [[4.98, 5.3]],
+            pct: 0.9,
+            lo: num('lo', 2),
+            hi: num('hi', 4),
+            shape: (hz) => smooth(450, 800, hz) * (1 - smooth(top, top + 500, hz)),
+            fade: [0.002, 0.02],
+          });
+          y = trim(y, -40, 0.003);
+          fade(y, 0.0015, 0.012);
+          normalise(y, -1);
+          show('prompt (he has finished and waits for an answer)', v3, 4.55, 5.05, y, 2400);
+          await DSP.save('prompt.wav', DSP.wav(y));
+        }
+
+        /* ------------------------------------------------------------ select */
+        if (!only || only === 'select') {
+          // The sharp click when a line is picked. What follows it is the answer being typed
+          // in, key by key: that is the next sound.
+          const t0 = num('s0', 15.672);
+          const t1 = num('s1', 15.745);
+          let y = clean({
+            x: v3,
+            t0,
+            t1,
+            before: [[15.25, 15.6]],
+            pct: 0.9,
+            lo: num('lo', 2),
+            hi: num('hi', 4),
+            shape: (hz) => smooth(500, 900, hz),
+            fade: [0.001, 0.012],
+          });
+          y = trim(y, -36, 0.002);
+          fade(y, 0.001, 0.008);
+          normalise(y, -1);
+          show('select (a line is picked)', v3, 15.6, 15.9, y, 4200);
+          await DSP.save('select.wav', DSP.wav(y));
+        }
+
+        /* ------------------------------------------------------------- reply */
+        if (!only || only === 'reply') {
+          // The fourth recording: the answer picked is typed into the terminal as if by the
+          // player, a soft tap for each key at the uneven pace of a hand. One tap that stands
+          // alone (4.50 s) is taken; the others differ from it as one key does from another.
+          const v4 = DSP.mono(await DSP.load('media/original recording/milton_4.mp4'));
+          const t0 = num('r0', 4.488);
+          const t1 = num('r1', 4.538);
+          let y = clean({
+            x: v4,
+            t0,
+            t1,
+            before: [[4.42, 4.48]],
+            after: [[4.63, 4.71]],
+            pct: 0.9,
+            lo: num('lo', 1.8),
+            hi: num('hi', 3.6),
+            shape: (hz) => smooth(600, 1000, hz),
+            fade: [0.001, 0.01],
+          });
+          y = trim(y, -34, 0.0015);
+          fade(y, 0.0008, 0.006);
+          normalise(y, -1);
+          show('reply (one key of the answer being typed in)', v4, 4.44, 4.6, y, 7000);
+          await DSP.save('reply.wav', DSP.wav(y));
+        }
         return report.join('\n');
       })();
 

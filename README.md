@@ -8,19 +8,20 @@ A small pixel-art terminal that lives in the VS Code sidebar. On its screen is a
 
 It is a fan project inspired by the **Milton Library Assistant** from *The Talos Principle*: the library assistant that starts by offering help and ends up questioning whether you are a person.
 
-> **Unofficial.** Not affiliated with, endorsed by or sponsored by Croteam or Devolver Digital. *The Talos Principle*, the character of Milton and the game's text are the work of **Croteam** and belong to their owners; the author of this extension holds no rights to them. The artwork and nearly all of the text here are original. There are two exceptions, and both can be switched off: a few short quoted lines (24 from the game and one from another Croteam game) and four short sounds cut from recordings of the game. See [Credits and rights](#credits-and-rights).
+> **Unofficial.** Not affiliated with, endorsed by or sponsored by Croteam or Devolver Digital. *The Talos Principle*, the character of Milton and the game's text are the work of **Croteam** and belong to their owners; the author of this extension holds no rights to them. The artwork and nearly all of the text here are original. There are two exceptions, and both can be switched off: a few short quoted lines (24 from the game and one from another Croteam game) and seven short sounds cut from recordings of the game. See [Credits and rights](#credits-and-rights).
 
 **Status:** version 0.2.0, not yet published. Developed and tested on Windows. The helpers for macOS and Linux are written but have not been tried on either.
 
 ## What it does
 
-- **A terminal drawn by hand, pixel by pixel.** Beige case, built-in keyboard, a blue light and a black screen with cream text, like the terminals in the game. The case also comes in dark blue, gold and black. It fits itself to the size of its panel and works on light and dark themes.
+- **A terminal drawn by hand, pixel by pixel.** Beige case, built-in keyboard, a blue light and a black screen with cream text, like the terminals in the game. The case also comes in dark blue, gold and black, each of which goes with a rank. It fits itself to the size of its panel and works on light and dark themes.
 - **Milton's eye.** It is built out of tiny characters, like the ASCII-art eye of the original, at any size. It blinks three or four times a minute, narrows when he is bored and opens wide when something goes wrong.
 - **He pays attention.** He follows the mouse across the whole screen and the text cursor while you type, and turns towards the panel when a build or a task starts, upwards when a debug session begins, towards the Explorer when you create or delete a file. He does not hang on your every move, though: part of the time he looks wherever he likes.
 - **He falls asleep and wakes by himself.** After five minutes without activity he dozes off. He sleeps for five minutes, wakes to see whether anything has changed and, if not, dozes off again. Any activity wakes him at once.
 - **He speaks.** He writes his remarks on the screen, a letter at a time, with a blip for each letter: when you save a file with errors, when you finally fix them, when you write a `TODO`, when a task fails, when you start debugging, when you are still there in the small hours. In English or Spanish, and not too often: at least three minutes pass between one unprompted remark and the next.
 - **He remembers.** He keeps count of your sessions, your `TODO`s and the times you saved with errors, and says so (`Checking user.prof...`).
 - **He answers.** Click the terminal and he says something; sometimes it is a line from the game. Click his eye if you want to annoy him.
+- **He certifies you.** Everybody starts as a `guest`. After a few days of use he offers his certification: questions put on his screen and answered there, by picking a line. It makes a `candidate` of a guest and, days later, an `admin` of a candidate. He addresses you by your rank, and each rank has its own colour of case.
 - **His Archive is old.** Now and then the picture glitches. Very rarely, one of those glitches lets a block of the Archive show for a couple of seconds where his eye was: some of its words can be read, and the rest appear as the bytes they are stored in.
 - **He switches on and off, with a sound.** Click the blue light on the case to switch him off: the picture collapses into a line and the screen goes dark. A click anywhere on the terminal switches him back on.
 
@@ -28,7 +29,7 @@ It is a fan project inspired by the **Milton Library Assistant** from *The Talos
   <img src="docs/images/cases.png" width="840" alt="The four cases: beige, dark blue, gold and black">
 </p>
 
-How he divides his attention, how he finds the text cursor, what each sound is and how often he speaks are described in [docs/BEHAVIOUR.md](docs/BEHAVIOUR.md).
+How he divides his attention, how he finds the text cursor, what each sound is, how often he speaks and how the ranks work are described in [docs/BEHAVIOUR.md](docs/BEHAVIOUR.md).
 
 ## Running it
 
@@ -57,6 +58,13 @@ The panel can be dragged to the secondary sidebar or to the bottom panel. If som
 - **Milton: Reboot Terminal** (`milton.reboot`)
 - **Milton: Open in Editor Area** (`milton.openPanel`)
 - **Milton: Toggle Whole-Screen Mouse Tracking** (`milton.toggleGlobalTracking`); also the eye button in the panel's header
+- **Milton: Apply for Certification** (`milton.certify`): the next part of it, or how many days of use are still to go
+- **Milton: Change Case Colour** (`milton.pickCase`): a list that shows which colours your rank has
+- **Milton: Show user.prof** (`milton.profile`): he says what he has on file about you
+- **Milton: Enter Founder Key** (`milton.founderKey`)
+- **Milton: Erase user.prof** (`milton.resetProfile`): back to a guest he has never met
+
+The certification, the case colours and `user.prof` are also in the **…** menu of his panel.
 
 ## Settings
 
@@ -67,7 +75,7 @@ The panel can be dragged to the secondary sidebar or to the bottom panel. If som
 | `milton.gameQuotes` | answer some clicks with lines from the game (and let the hidden quotation show) | on |
 | `milton.eyeStyle` | `ascii`, `human`, `serpent` | `ascii` |
 | `milton.phosphor` | colour of the text: `cream`, `green`, `amber`, `blue` | `cream` |
-| `milton.caseColor` | colour of the case: `classic` (beige), `blue`, `gold`, `black` | `classic` |
+| `milton.caseColor` | colour of the case, once your rank has it: `classic` (beige, everybody), `blue` (candidate), `gold` (admin), `black` (founder) | `classic` |
 | `milton.crtEffects` | scanlines, glow and the occasional glitch | on |
 | `milton.showCaption` | repeat what he says in plain text under the terminal | off |
 | `milton.followEditor` | follow the text cursor and what you hover or scroll | on |
@@ -76,16 +84,16 @@ The panel can be dragged to the secondary sidebar or to the bottom panel. If som
 | `milton.sleepForMinutes` | minutes a nap lasts; `0` = until you do something | `5` |
 | `milton.sound` | all of his sounds | on |
 | `milton.soundVolume` | overall volume, `0` to `100` | `18` |
-| `milton.typingVolume` | the blip of each letter, `0` (silent) to `200` | `100` |
+| `milton.typingVolume` | the blip of each letter and the tap of each key of an answer, `0` (silent) to `200` | `100` |
 | `milton.movementVolume` | the beep of his eye blinking or changing its look, `0` to `200` | `100` |
 | `milton.gameSounds` | use the sounds cut from the game; off, the synthesised ones | on |
-| `milton.soundFiles` | sound files of your own (`powerOn`, `powerOff`, `move`, `key`) | none |
+| `milton.soundFiles` | sound files of your own (`powerOn`, `powerOff`, `move`, `key`, `prompt`, `select`, `reply`) | none |
 
 When VS Code is set to reduce motion, Milton does not glitch and does not animate his text.
 
 ## Privacy
 
-The extension sends nothing anywhere. It watches editor events (saves, error counts, the cursor position, tasks, the terminal, debugging) only to decide what to say and where to look, and keeps a few counters in VS Code's local storage.
+The extension sends nothing anywhere. It watches editor events (saves, error counts, the cursor position, tasks, the terminal, debugging) only to decide what to say and where to look, and keeps a few counters, your rank and your answers to the certification in VS Code's local storage. If you use Settings Sync, the rank and the answers travel with your other settings to your other machines; the counters do not.
 
 It runs two kinds of system process, all of them local:
 
@@ -111,7 +119,7 @@ Node 22 is enough; without Node, VS Code's own runtime will do. The layout of th
 *The Talos Principle* is a work by **Croteam**, published by Devolver Digital and written by Tom Jubert and Jonas Kyratzes. The game, the character of Milton (the Milton Library Assistant), his name and all of the game's text belong to their owners. The author of this extension holds no rights to any of them and claims none.
 
 - The lines in [src/quotes.js](src/quotes.js) are quoted word for word from the game: their authorship and rights are Croteam's. So is one of the hidden sentences (`SEALED` in [src/hidden.js](src/hidden.js)), quoted from *Serious Sam: The First Encounter* (Croteam, 2001). `milton.gameQuotes` switches all of them off.
-- The four sounds in `media/sounds/game/` are cut from recordings of the game: their rights are Croteam's. `milton.gameSounds` switches them off.
+- The seven sounds in `media/sounds/game/` are cut from recordings of the game: their rights are Croteam's. `milton.gameSounds` switches them off.
 - Everything else (code, artwork, typeface, the sounds in `media/sounds/synth/` and the rest of the text) is original to this project.
 - It is a free fan project, with no commercial relationship with Croteam or Devolver Digital and without their endorsement.
 

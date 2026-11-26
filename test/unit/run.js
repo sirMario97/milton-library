@@ -38,6 +38,8 @@ const { MiltonController } = require(path.join(root, 'src', 'controller.js'));
 const { PointerTracker, helperCommand, windowsScript, macScript, linuxScript } = require(path.join(root, 'src', 'pointer.js'));
 const { QUOTES } = require(path.join(root, 'src', 'quotes.js'));
 const { HIDDEN, SEALED, fragments } = require(path.join(root, 'src', 'hidden.js'));
+const { Standing, RANKS, CASE_RANK, PACE, FOUNDER_KEYS, KEY: STANDING_KEY, fingerprint } = require(path.join(root, 'src', 'standing.js'));
+const { Certification, QUESTIONS, TEXT, ASKED } = require(path.join(root, 'src', 'certification.js'));
 const { SoundPlayer, scaleWav, wavInfo, wavSamples, renderTyping, playCommands, helperScript, BUILT_IN, SETS, MIX, CHANNEL } = require(path.join(root, 'src', 'sound.js'));
 
 function memory() {
@@ -70,7 +72,7 @@ test('lines: both languages cover every event, and the font can draw all of it',
     assert.deepStrictEqual(Object.keys(table.language).sort(), Object.keys(LINES.en.language).sort(), `${lang}: language remarks differ`);
     const all = [].concat(...pools.concat('boot').map((e) => table[e]), Object.values(table.language));
     for (const line of all) {
-      const text = format(line, { n: 12, code: 1, min: 15, h: 2, sessions: 3, todos: 4, pokes: 5 });
+      const text = format(line, { n: 12, code: 1, min: 15, h: 2, sessions: 3, todos: 4, pokes: 5, rank: 'candidate', login: 'guest' });
       assert.ok(!/[{}]/.test(text), `${lang}: unfilled placeholder in "${line}"`);
       for (const ch of text) assert.ok(Font.has(ch), `${lang}: no glyph for "${ch}" in "${line}"`);
       assert.ok(Font.length(text) <= 110, `${lang}: too long (${Font.length(text)}): "${line}"`);
@@ -207,7 +209,16 @@ test('controller: the colour of the case and the hidden sentences reach the scre
   assert.deepStrictEqual(first.fragments.map((f) => f.text), HIDDEN.en.concat(SEALED));
 
   const latest = () => view.posted.filter((m) => m.type === 'config').pop().config;
+  // a colour belongs to a rank: a guest who asks for gold keeps the beige, and is told why, once
+  view.posted.length = 0;
   await config.update('caseColor', 'gold');
+  assert.strictEqual(latest().caseColor, 'classic');
+  const refusal = view.posted.filter((m) => m.type === 'say');
+  assert.deepStrictEqual(refusal.map((m) => m.text), ['That case requires admin status. Yours is guest.']);
+  await config.update('chattiness', 'normal');
+  assert.strictEqual(view.posted.filter((m) => m.type === 'say').length, 1, 'not said again for the same attempt');
+  // (while developing, a rank can be tried out from the settings)
+  await config.update('testRank', 'admin');
   assert.strictEqual(latest().caseColor, 'gold');
   await config.update('language', 'es');
   assert.deepStrictEqual(latest().fragments.map((f) => f.text), HIDDEN.es.concat(SEALED));
@@ -217,6 +228,315 @@ test('controller: the colour of the case and the hidden sentences reach the scre
   await config.update('caseColor', undefined);
   await config.update('language', undefined);
   await config.update('gameQuotes', undefined);
+  await config.update('testRank', undefined);
+  controller.dispose();
+});
+
+test('standing: guest, candidate, admin, days of use apart; each rank has its case; a key makes a founder', () => {
+  const mem = memory();
+  let now = new Date(2026, 10, 25, 10).getTime();
+  const day = 24 * 3600 * 1000;
+  const st = new Standing(mem, { now: () => now });
+  const days = (n) => {
+    for (let i = 0; i < n; i++) {
+      now += day;
+      st.visit();
+    }
+  };
+  const cases = () => Object.keys(CASE_RANK).filter((c) => st.allows(c));
+  assert.deepStrictEqual(Object.keys(CASE_RANK), ['classic', 'blue', 'gold', 'black']);
+  assert.deepStrictEqual(Object.values(CASE_RANK), RANKS, 'one case for each rank, in order');
+
+  assert.deepStrictEqual([st.rank, st.next, st.open, st.daysLeft], ['guest', 'first', false, PACE.guest]);
+  assert.ok(st.visit() && !st.visit(), 'a day of use counts once');
+  days(PACE.guest - 1);
+  assert.ok(st.open, 'the first part opens after ' + PACE.guest + ' days of use');
+  assert.deepStrictEqual(cases(), ['classic']);
+  assert.strictEqual(st.caseFor('gold'), 'classic');
+
+  assert.strictEqual(st.promote({ tests: 1 }), 'candidate');
+  assert.deepStrictEqual([st.rank, st.next, st.open, st.daysLeft], ['candidate', 'second', false, PACE.candidate]);
+  assert.deepStrictEqual(cases(), ['classic', 'blue']);
+  assert.deepStrictEqual(st.answers, { tests: 1 });
+  assert.strictEqual(new Standing(mem).rank, 'candidate', 'it is remembered');
+  days(PACE.candidate);
+  assert.ok(st.open);
+  assert.strictEqual(st.promote(), 'admin');
+  assert.deepStrictEqual([st.next, st.open, st.daysLeft], [null, false, 0]);
+  assert.deepStrictEqual(cases(), ['classic', 'blue', 'gold']);
+  assert.strictEqual(st.promote(), 'admin', 'there is nothing above it to be certified for');
+
+  // turned down today: asked again tomorrow
+  st.decline();
+  assert.ok(st.declinedToday);
+  now += day;
+  assert.ok(!st.declinedToday);
+
+  // a founder is made with a key; the source holds only the fingerprints of the keys
+  for (const print of FOUNDER_KEYS) assert.ok(/^[0-9a-f]{64}$/.test(print));
+  assert.strictEqual(st.redeem('MLA-0000-0000-0000'), false);
+  FOUNDER_KEYS.push(fingerprint('MLA-TEST-TEST-TEST'));
+  try {
+    assert.strictEqual(st.redeem(' mla-test-test-test '), true, 'typed carelessly, it is still the key');
+  } finally {
+    FOUNDER_KEYS.pop();
+  }
+  assert.deepStrictEqual([st.rank, st.earned], ['founder', 'admin']);
+  assert.deepStrictEqual(cases(), ['classic', 'blue', 'gold', 'black']);
+  assert.strictEqual(new Standing(mem).rank, 'founder');
+
+  // a rank can be pretended, for trying things out; nothing is stored
+  const pretend = new Standing(memory(), { override: () => 'admin' });
+  assert.deepStrictEqual([pretend.rank, pretend.earned, pretend.allows('gold'), pretend.allows('black')], ['admin', 'guest', true, false]);
+  assert.strictEqual(new Standing(memory(), { override: () => 'emperor' }).rank, 'guest');
+  // ... and so can the days be skipped
+  const impatient = new Standing(memory(), { noWait: () => true });
+  assert.deepStrictEqual([impatient.open, impatient.daysLeft, new Standing(memory()).open], [true, 0, false]);
+
+  st.reset();
+  assert.deepStrictEqual([st.rank, st.next, new Standing(mem).rank], ['guest', 'first', 'guest']);
+});
+
+test('certification: its questions fit his screen, in both languages', () => {
+  assert.ok(QUESTIONS.length >= ASKED);
+  assert.strictEqual(new Set(QUESTIONS.map((q) => q.id)).size, QUESTIONS.length);
+  for (const q of QUESTIONS) {
+    for (const part of ['first', 'second']) {
+      assert.deepStrictEqual(Object.keys(q[part]).sort(), ['en', 'es'], q.id);
+      assert.strictEqual(q[part].es.options.length, q[part].en.options.length, q.id + ': the same answers in both languages');
+      assert.strictEqual(q.second.en.options.length, q.first.en.options.length, q.id + ': the same answers both times');
+      for (const lang of ['en', 'es']) {
+        const { ask, options } = q[part][lang];
+        assert.ok(options.length >= 2 && options.length <= 3, q.id);
+        for (const ch of ask + options.join('')) assert.ok(Font.has(ch), `${lang}: no glyph for "${ch}" in ${q.id}`);
+        assert.ok(Font.length(ask) <= 70, `${lang}: too long: "${ask}"`);
+        // the screen of a sidebar holds 14 characters, two of them the number in front
+        for (const option of options) assert.ok(Font.length(option) <= 12, `${lang}: too long an answer: "${option}"`);
+      }
+    }
+  }
+  assert.deepStrictEqual(Object.keys(TEXT.es).sort(), Object.keys(TEXT.en).sort(), 'everything he says around them is in both languages');
+  for (const lang of Object.keys(TEXT)) {
+    assert.deepStrictEqual(Object.keys(TEXT[lang].ranks), RANKS);
+    for (const value of Object.values(TEXT[lang])) {
+      for (const text of typeof value === 'string' ? [value] : Object.values(value)) {
+        for (const ch of text.replace(/\{\w+\}/g, '')) assert.ok(Font.has(ch), `${lang}: no glyph for "${ch}" in "${text}"`);
+      }
+    }
+  }
+});
+
+test('certification: asked twice, days apart; refused the first time, granted the second whatever the answers', () => {
+  const mem = memory();
+  let now = new Date(2026, 10, 25, 10).getTime();
+  const day = 24 * 3600 * 1000;
+  const st = new Standing(mem, { now: () => now });
+  const days = (n) => {
+    for (let i = 0; i < n; i++) {
+      now += day;
+      st.visit();
+    }
+  };
+  const asked = [];
+  const said = [];
+  const ranks = [];
+  let closed = 0;
+  let lang = 'en';
+  // random() = 0: the first five questions, the first remark of each kind
+  const cert = new Certification({ standing: st, language: () => lang, ask: (step) => asked.push(step), say: (line) => said.push(line), close: () => closed++, onRank: (r) => ranks.push(r), random: () => 0, waitMs: 0 });
+  const last = (list) => list[list.length - 1];
+
+  // too soon: he neither offers nor lets himself be asked
+  st.visit();
+  assert.strictEqual(cert.offer(), false);
+  assert.strictEqual(cert.start(), false);
+  assert.ok(/after 2 more days of use/.test(last(said).text), last(said).text);
+
+  // its time has come: he offers, and takes "later" for an answer until tomorrow
+  days(2);
+  assert.strictEqual(cert.offer(), true);
+  assert.deepStrictEqual([last(asked).id, last(asked).options], ['offer', ['Yes', 'Later']]);
+  assert.ok(cert.active, 'waiting for an answer');
+  assert.strictEqual(cert.offer(), false, 'one question at a time');
+  assert.strictEqual(cert.answer('first:tests', 0), false, 'an answer to something else is ignored');
+  assert.strictEqual(cert.answer('offer', 1), true);
+  assert.ok(!cert.active && st.declinedToday && /The form will keep/.test(last(said).text));
+  assert.strictEqual(cert.offer(), false);
+  days(1);
+  assert.strictEqual(cert.offer(), true);
+  cert.answer('offer', 0);
+
+  // part one: five questions, each after his remark on the last answer
+  const first = [];
+  for (let i = 0; i < ASKED; i++) {
+    const step = last(asked);
+    first.push(step.id);
+    assert.ok(/^first:/.test(step.id) && step.text.endsWith(step.question) && step.question.endsWith('?'), step.text);
+    assert.ok(i > 0 || /^Certification, part one\./.test(step.text));
+    cert.answer(step.id, i === 0 ? 2 : 0); // "It depends" to the first, "Yes" to the rest
+    if (i === 0) assert.ok(/^'It depends' is not an answer/.test(last(asked).text));
+  }
+  assert.deepStrictEqual(first, ['first:tests', 'first:comments', 'first:person', 'first:works', 'first:rules']);
+  assert.ok(/denied\. You are now a candidate/.test(last(said).text), last(said).text);
+  assert.deepStrictEqual([st.rank, ranks, cert.active], ['candidate', ['candidate'], false]);
+  assert.deepStrictEqual(st.answers, { tests: 2, comments: 0, person: 0, works: 0, rules: 0 });
+
+  // part two waits for its days, then asks about the same five things from the other side
+  assert.strictEqual(cert.start(), false);
+  assert.ok(/Part two opens after 5 more days/.test(last(said).text));
+  days(PACE.candidate);
+  assert.strictEqual(cert.start(), true);
+  assert.ok(/^Certification, part two\./.test(last(asked).text));
+  const remarks = [];
+  for (let i = 0; i < ASKED; i++) {
+    const step = last(asked);
+    assert.strictEqual(step.id, first[i].replace('first', 'second'));
+    cert.answer(step.id, 0); // "Yes" to everything
+    remarks.push((i < ASKED - 1 ? last(asked) : last(said)).text.split('. ')[0]);
+  }
+  // "Yes" both times is the same opinion, except where the question was turned round (comments, rules) and where it was "It depends" before (tests)
+  assert.deepStrictEqual(remarks, ['Last time you said the opposite', 'Last time you said the opposite', 'The same as last time', 'The same as last time', 'Last time you said the opposite']);
+  assert.ok(/3 contradictions in 5 answers\. Only a person manages that\. Administrator status granted\./.test(last(said).text), last(said).text);
+  assert.deepStrictEqual([st.rank, ranks], ['admin', ['candidate', 'admin']]);
+  assert.strictEqual(cert.start(), false);
+  assert.ok(/already an administrator/.test(last(said).text));
+
+  // nobody answers: the lines come down, and he says so; switched off, he says nothing
+  st.reset();
+  lang = 'es';
+  days(PACE.guest);
+  assert.strictEqual(cert.start(), true);
+  assert.ok(/^Certificación, primera parte\./.test(last(asked).text) && last(asked).options[0] === 'Sí');
+  closed = 0;
+  cert.expire();
+  assert.deepStrictEqual([closed, cert.active, last(said).text.slice(0, 14)], [1, false, 'Sin respuesta.']);
+  cert.start();
+  const before = said.length;
+  cert.cancel();
+  assert.deepStrictEqual([closed, cert.active, said.length], [2, false, before]);
+  assert.strictEqual(st.rank, 'guest', 'an application left half-way changes nothing');
+  assert.strictEqual(cert.rankName(), 'invitado');
+});
+
+test('controller: the certification is asked and answered on his screen, with its sounds, and the rank it gives opens a case', async () => {
+  const config = vscode.workspace.getConfiguration('milton');
+  await config.update('sound', true);
+  const context = makeContext();
+  const today = new Date();
+  const lastDay = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+  await context.globalState.update(STANDING_KEY, { rank: 'guest', days: PACE.guest, lastDay });
+  const controller = new MiltonController(context);
+  controller.brain.random = () => 0;
+  controller.certification.random = () => 0;
+  assert.deepStrictEqual(context.globalState.synced, [STANDING_KEY], 'his rank, and only that, may follow the user to another machine');
+  const heard = [];
+  controller.sounds.play = (name) => {
+    heard.push(name);
+    return Promise.resolve(0);
+  };
+  controller.sounds.type = (at, opts) => {
+    heard.push((opts.sound || 'key') + at.length);
+    return Promise.resolve(0);
+  };
+  const view = makeWebviewHost();
+  controller.resolveWebviewView(view);
+  view.fromPage({ type: 'ready' });
+  view.fromPage({ type: 'booted' });
+  const menus = () => view.posted.filter((m) => m.type === 'menu' && !m.close);
+  const latest = () => view.posted.filter((m) => m.type === 'config').pop().config;
+
+  // (nine seconds after he has started, left to himself, he would offer it; here it is asked for)
+  heard.length = 0;
+  view.posted.length = 0;
+  assert.strictEqual(controller.certification.offer(), true);
+  assert.deepStrictEqual([menus()[0].id, menus()[0].options, menus()[0].say], ['offer', ['Yes', 'Later'], TEXT.en.offer]);
+  // waiting for an answer, he keeps everything else to himself
+  assert.strictEqual(controller.brain.trigger('taskFailed', { code: 1 }), null);
+  assert.strictEqual(controller.brain.trigger('poke'), null);
+
+  // the page says when the answers are up, when one is picked, and when it has been typed in
+  const answer = (choice) => {
+    const id = menus().pop().id;
+    view.fromPage({ type: 'menuShown', id });
+    view.fromPage({ type: 'picked', id, choice, at: [120, 200, 310, 450], sent: Date.now() });
+    view.fromPage({ type: 'answer', id, choice });
+  };
+  answer(0);
+  assert.deepStrictEqual(heard, ['prompt', 'select', 'reply4'], 'the two notes, the click, and a tap for each key of the answer');
+  assert.strictEqual(menus().pop().id, 'first:tests');
+  view.fromPage({ type: 'answer', id: 'offer', choice: 0 });
+  assert.strictEqual(menus().pop().id, 'first:tests', 'an answer to an earlier question changes nothing');
+  for (let i = 0; i < ASKED; i++) answer(0);
+  assert.strictEqual(controller.standing.rank, 'candidate');
+  assert.ok(/You are now a candidate/.test(controller.lastSaid.text));
+  assert.ok(controller.brain.trigger('poke'), 'and he has his tongue back');
+
+  // a candidate may have the blue case, and nothing above it
+  await config.update('caseColor', 'blue');
+  assert.strictEqual(latest().caseColor, 'blue');
+  let offered = null;
+  vscode.__pick = (items) => {
+    offered = items.map((item) => item.label + (item.description ? ' (' + item.description + ')' : ''));
+    return items.find((item) => item.value === 'gold');
+  };
+  await vscode.commands.executeCommand('milton.pickCase');
+  assert.deepStrictEqual(offered, ['Beige', 'Dark blue (current)', '$(lock) Gold (needs admin status)', '$(lock) Black (needs founder status)']);
+  assert.strictEqual(vscode.__settings.caseColor, 'blue', 'a locked colour is not chosen');
+  assert.strictEqual(controller.lastSaid.text, 'That case requires admin status. Yours is candidate.');
+  vscode.__pick = (items) => items.find((item) => item.value === 'classic');
+  await vscode.commands.executeCommand('milton.pickCase');
+  assert.strictEqual(latest().caseColor, 'classic');
+
+  // what he has on file, in his words; and the command, when its time has not come
+  await vscode.commands.executeCommand('milton.profile');
+  assert.ok(/^user\.prof\. Status: candidate\. Sessions: 1\..*Certification: in 5 days of use\.$/.test(controller.lastSaid.text), controller.lastSaid.text);
+  await vscode.commands.executeCommand('milton.certify');
+  assert.ok(/Part two opens after 5 more days/.test(controller.lastSaid.text));
+
+  // a founder's key opens everything; a wrong one nothing
+  vscode.__input = () => 'MLA-0000-0000-0000';
+  await vscode.commands.executeCommand('milton.founderKey');
+  assert.deepStrictEqual([controller.standing.rank, controller.lastSaid.text], ['candidate', 'That key opens nothing.']);
+  FOUNDER_KEYS.push(fingerprint('MLA-TEST-TEST-TEST'));
+  vscode.__input = () => 'MLA-TEST-TEST-TEST';
+  await vscode.commands.executeCommand('milton.founderKey');
+  FOUNDER_KEYS.pop();
+  assert.strictEqual(controller.standing.rank, 'founder');
+  await config.update('caseColor', 'black');
+  assert.strictEqual(latest().caseColor, 'black');
+
+  // erasing asks first
+  vscode.__answer = () => undefined;
+  await vscode.commands.executeCommand('milton.resetProfile');
+  assert.strictEqual(controller.standing.rank, 'founder', 'not without a yes');
+  vscode.__answer = (text, buttons) => buttons[0];
+  await vscode.commands.executeCommand('milton.resetProfile');
+  assert.deepStrictEqual([controller.standing.rank, controller.lastSaid.text, latest().caseColor], ['guest', 'user.prof erased. Hello, guest.', 'classic']);
+
+  // switched off in the middle of a question, the lines come down and nothing is left pending
+  controller.standing.state.days = PACE.guest;
+  await vscode.commands.executeCommand('milton.certify');
+  assert.ok(controller.certification.active);
+  view.posted.length = 0;
+  await vscode.commands.executeCommand('milton.powerOff');
+  assert.ok(!controller.certification.active && view.posted.some((m) => m.type === 'menu' && m.close));
+
+  // an installed extension ignores what is set for trying things out: a rank, and not waiting for the days
+  context.extensionMode = vscode.ExtensionMode.Production;
+  await config.update('testRank', 'founder');
+  await config.update('testNoWait', true);
+  controller.standing.state.days = 0;
+  assert.deepStrictEqual([controller.standing.rank, controller.standing.open], ['guest', false]);
+  context.extensionMode = vscode.ExtensionMode.Test;
+  assert.deepStrictEqual([controller.standing.rank, controller.standing.open], ['founder', true]);
+  await config.update('testNoWait', undefined);
+
+  vscode.__answer = null;
+  vscode.__pick = null;
+  vscode.__input = null;
+  await config.update('testRank', undefined);
+  await config.update('caseColor', undefined);
+  await config.update('sound', false);
   controller.dispose();
 });
 
@@ -295,7 +615,8 @@ test('controller: first view boots fully, later ones resume; pokes are answered'
   const boot = view.posted[1];
   assert.strictEqual(boot.quick, false);
   assert.ok(boot.lines.length >= 4);
-  assert.strictEqual(boot.greeting, LINES.en.greetFirst[0], 'a first-time guest gets the first greeting');
+  assert.strictEqual(boot.greeting, 'Hello, guest. How can I help you today?', 'a first-time guest gets the first greeting');
+  assert.ok(boot.lines.includes('Support session open: guest@local.'), boot.lines.join(' / '));
   view.fromPage({ type: 'booted' });
 
   view.posted.length = 0;
@@ -438,7 +759,9 @@ test('observer: edits become events, positions become gaze hints', async () => {
   assert.strictEqual(hint.col, 50);
   assert.strictEqual(hint.rows, 41);
   assert.deepStrictEqual([hint.group, hint.groups], [1, 2]);
-  assert.strictEqual(hint.lineH, 19, 'a line of 14 px text is 19 px tall');
+  // (VS Code's default line height is 1.5 times the font size on macOS and 1.35 elsewhere)
+  const lineH = process.platform === 'darwin' ? 21 : 19;
+  assert.strictEqual(hint.lineH, lineH, 'a line of 14 px text is ' + lineH + ' px tall here');
   assert.ok(Math.abs(hint.charW - 14 * (process.platform === 'win32' ? 0.55 : 0.6)) < 0.01, 'charW ' + hint.charW);
   assert.ok(hint.gutter > hint.lineH && hint.gutter < 120, 'gutter ' + hint.gutter);
 
@@ -695,8 +1018,8 @@ function wavPeak(bytes) {
 
 const soundFile = (name, set) => path.join(root, 'media', 'sounds', set || 'game', BUILT_IN[name]);
 
-test('sound: both sets hold the same four sane WAV files', () => {
-  const lasts = { powerOn: [0.3, 1.6], powerOff: [0.3, 1.6], move: [0.05, 0.3], key: [0.015, 0.06] };
+test('sound: both sets hold the same seven sane WAV files', () => {
+  const lasts = { powerOn: [0.3, 1.6], powerOff: [0.3, 1.6], move: [0.05, 0.3], key: [0.015, 0.06], prompt: [0.1, 0.5], select: [0.02, 0.2], reply: [0.01, 0.08] };
   assert.deepStrictEqual(Object.keys(BUILT_IN).sort(), Object.keys(lasts).sort());
   assert.deepStrictEqual(Object.keys(MIX).sort(), Object.keys(lasts).sort(), 'every sound has its place in the mix');
   for (const set of SETS) {
@@ -753,7 +1076,11 @@ test('sound: every system has a way to play a file', () => {
   assert.ok(script.includes('System.Media.SoundPlayer') && script.includes('FromBase64String') && script.includes('ReadLine'));
   assert.deepStrictEqual(Object.keys(new SoundPlayer({ mediaDir: '', cacheDir: '', platform: 'win32' }).helpers), ['voice', 'eye'], 'Windows keeps a helper for each voice');
   assert.strictEqual(new SoundPlayer({ mediaDir: '', cacheDir: '', platform: 'darwin' }).helpers, null, 'the others start a player per sound');
-  assert.deepStrictEqual(CHANNEL, { powerOn: 'voice', powerOff: 'voice', key: 'voice', move: 'eye' }, 'his eye has a voice of its own');
+  assert.deepStrictEqual(
+    CHANNEL,
+    { powerOn: 'voice', powerOff: 'voice', key: 'voice', reply: 'voice', move: 'eye', prompt: 'eye', select: 'eye' },
+    'his eye has a voice of its own, which the sounds of an answer share'
+  );
 });
 
 test('sound: a stretch of writing becomes one file with a blip at each letter', () => {

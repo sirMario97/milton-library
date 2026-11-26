@@ -13,7 +13,10 @@
  * picture shows each recording and its result as spectrograms, which is how
  * to judge a change without ears.
  *
- *   node test/harness/render-sounds.js game|synth [picture.png]
+ *   node test/harness/render-sounds.js game|synth [picture.png [parameters]]
+ *
+ * The parameters go to the page as in its address ("only=prompt"): each page
+ * says at its end which ones it takes.
  *
  * (Without Node: ELECTRON_RUN_AS_NODE=1 "<path to>/Code.exe" test/harness/render-sounds.js game)
  * Chrome is looked for in the usual places; set CHROME to point at another.
@@ -32,6 +35,8 @@ if (!PAGES[set]) {
 }
 const outDir = path.join(root, 'media', 'sounds', set);
 const picture = process.argv[3] || '';
+// parameters for the page, as in its address: "only=prompt&ptop=3600"
+const query = process.argv[4] ? '?' + process.argv[4] : '';
 const DEVTOOLS = Number(process.env.MILTON_SOUNDS_PORT) || 9336;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.wav': 'audio/wav' };
 
@@ -78,7 +83,7 @@ server.listen(0, '127.0.0.1', async () => {
   try {
     chrome = await launch({ port: DEVTOOLS });
     const { session } = chrome;
-    await session.send('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/test/harness/' + PAGES[set] });
+    await session.send('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/test/harness/' + PAGES[set] + query });
     await sleep(500);
     // the page's promise resolves, with a summary, once every sound has been handed over
     console.log(await session.evaluate('window.ready'));

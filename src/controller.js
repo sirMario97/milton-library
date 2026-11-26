@@ -8,6 +8,9 @@ const { Observer } = require('./observer');
 const { PointerTracker } = require('./pointer');
 const { SoundPlayer } = require('./sound');
 const { fragments } = require('./hidden');
+const { Standing, CASE_RANK, KEY: STANDING_KEY } = require('./standing');
+const { Certification } = require('./certification');
+const { format } = require('./lines');
 const { renderHtml } = require('./html');
 const { t, uiLanguage } = require('./i18n');
 
@@ -26,7 +29,10 @@ class MiltonController {
     this.surfaces = new Set();
     this.bootedThisSession = false;
     this.pointerStopTimer = null;
-    this.pendingSpeak = false;
+    /** something to do once he is on screen and has started: a function, or null */
+    this.pendingSpeak = null;
+    /** the case he last refused, so as to say so once */
+    this.refusedCase = '';
     /** switched off by the user; remembered between sessions */
     this.poweredOff = !!context.globalState.get('milton.poweredOff', false);
     this.trackingAskedFor = false;
@@ -44,11 +50,34 @@ class MiltonController {
       log: this.log,
     });
 
+    // Who the user is to him. Of all he keeps, this alone may follow them to another machine (Settings Sync).
+    // To try the ranks out while developing: "milton.testRank" and "milton.testNoWait" in the settings.
+    // Neither is declared, and an installed extension ignores both.
+    const trying = (key) => (context.extensionMode === vscode.ExtensionMode.Production ? undefined : vscode.workspace.getConfiguration('milton').get(key));
+    this.standing = new Standing(context.globalState, {
+      override: () => trying('testRank'),
+      noWait: () => trying('testNoWait') === true,
+    });
+    if (context.globalState.setKeysForSync) context.globalState.setKeysForSync([STANDING_KEY]);
+    this.standing.visit();
+
     this.brain = new Brain({
       memory: context.globalState,
       say: (line) => this.speak(line),
+      rank: () => this.certification.rankName(),
+      login: () => this.standing.rank,
+      busy: () => this.certification.active,
     });
     this.brain.count('sessions');
+
+    this.certification = new Certification({
+      standing: this.standing,
+      language: () => this.brain.language,
+      ask: (step) => this.ask(step),
+      say: (line) => this.speak(line),
+      close: () => this.broadcast({ type: 'menu', close: true }, true),
+      onRank: (rank) => this.onRank(rank),
+    });
 
     this.pointer = new PointerTracker(
       (x, y) => {
@@ -90,6 +119,11 @@ class MiltonController {
       vscode.commands.registerCommand('milton.power', () => this.setPower(this.poweredOff)),
       vscode.commands.registerCommand('milton.powerOff', () => this.setPower(false)),
       vscode.commands.registerCommand('milton.powerOn', () => this.setPower(true)),
+      vscode.commands.registerCommand('milton.certify', () => this.whenSeen(() => this.certification.start())),
+      vscode.commands.registerCommand('milton.profile', () => this.whenSeen(() => this.sayProfile())),
+      vscode.commands.registerCommand('milton.pickCase', () => this.pickCase()),
+      vscode.commands.registerCommand('milton.founderKey', () => this.founderKey()),
+      vscode.commands.registerCommand('milton.resetProfile', () => this.resetProfile()),
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration('milton')) this.applySettings();
       })
@@ -100,6 +134,7 @@ class MiltonController {
     if (this.pointerStopTimer) clearTimeout(this.pointerStopTimer);
     this.pointer.dispose();
     this.sounds.dispose();
+    this.certification.dispose();
     this.observer.dispose();
     for (const item of this.disposables.splice(0)) item.dispose();
     this.surfaces.clear();
@@ -138,7 +173,8 @@ class MiltonController {
     const s = this.settings();
     return {
       phosphor: s.phosphor,
-      caseColor: s.caseColor,
+      // a case his rank does not have is not shown: he keeps the plain one
+      caseColor: this.standing.caseFor(s.caseColor),
       // what the Archive may let slip during a glitch, in his language
       fragments: fragments(s.language, s.gameQuotes),
       eyeStyle: s.eyeStyle,
@@ -157,6 +193,30 @@ class MiltonController {
     this.brain.configure({ language: s.language, chattiness: s.chattiness, gameQuotes: s.gameQuotes });
     this.syncPointer();
     this.pushConfig();
+    if (this.surfaces.size) this.checkCase(s.caseColor);
+  }
+
+  /**
+   * A case his rank does not have was asked for: he says so, once for each
+   * attempt. Says whether he refused.
+   */
+  checkCase(wanted) {
+    if (this.standing.allows(wanted) || !CASE_RANK[wanted]) {
+      this.refusedCase = '';
+      return false;
+    }
+    if (this.refusedCase === wanted || this.certification.active) return true;
+    this.refusedCase = wanted;
+    const c = this.certification;
+    this.speak({ event: 'locked', text: format(c.text().locked, { need: c.rankName(CASE_RANK[wanted]), rank: c.rankName() }), mood: 'stern' });
+    return true;
+  }
+
+  /** His rank has changed: what it unlocks may be showing already. */
+  onRank(rank) {
+    this.log.info('rank: ' + rank);
+    this.refusedCase = '';
+    this.pushConfig();
   }
 
   /** Send the settings to every Milton, and keep the buttons in step with them. */
@@ -172,11 +232,11 @@ class MiltonController {
    * How to play one of the sounds, or null if the user does not want it:
    * how loud, from which of the two sets, and whether from a file of their
    * own (milton.soundFiles).
-   * @param {'powerOn' | 'powerOff' | 'move' | 'key'} name
+   * @param {'powerOn' | 'powerOff' | 'move' | 'key' | 'prompt' | 'select' | 'reply'} name
    */
   soundOptions(name) {
     const s = this.settings();
-    const share = name === 'key' ? s.typingVolume : name === 'move' ? s.movementVolume : 100;
+    const share = name === 'key' || name === 'reply' ? s.typingVolume : name === 'move' ? s.movementVolume : 100;
     if (!s.sound || !(s.soundVolume > 0) || !(share > 0)) return null;
     let file = typeof s.soundFiles[name] === 'string' ? s.soundFiles[name].trim() : '';
     if (file.startsWith('~')) file = path.join(os.homedir(), file.slice(1));
@@ -184,8 +244,9 @@ class MiltonController {
   }
 
   /**
-   * Play the switch-on or switch-off sound, or the beep of the eye moving.
-   * @param {'powerOn' | 'powerOff' | 'move'} name
+   * Play the switch-on or switch-off sound, the beep of the eye moving, or
+   * one of the two sounds of an answer being asked for and given.
+   * @param {'powerOn' | 'powerOff' | 'move' | 'prompt' | 'select'} name
    */
   playSound(name) {
     const options = this.soundOptions(name);
@@ -195,13 +256,16 @@ class MiltonController {
   /**
    * Make a stretch of writing heard: a blip at each of these moments.
    * @param {number[]} at milliseconds from now, one for each letter
+   * @param {number} sent when the page counted them from
+   * @param {'key' | 'reply'} [sound] his own letters, or the keys of an answer being typed in
    */
-  typeSound(at, sent) {
-    const options = this.soundOptions('key');
+  typeSound(at, sent, sound = 'key') {
+    const options = this.soundOptions(sound);
     if (!options || !Array.isArray(at)) return Promise.resolve(null);
     // the moments are counted from when the page sent them; the message took a while to get here
     const elapsed = Date.now() - Number(sent);
     if (elapsed > 0) options.elapsed = elapsed;
+    options.sound = sound;
     return this.sounds.type(at.slice(0, 2000).map(Number), options);
   }
 
@@ -228,7 +292,10 @@ class MiltonController {
 
   /** A Milton came into sight or went out of it. */
   onVisibility() {
-    if (!this.anyVisible()) this.sounds.stopTyping(); // nobody is left to see what is being written
+    if (!this.anyVisible()) {
+      this.sounds.stopTyping(); // nobody is left to see what is being written
+      this.certification.cancel(); // nor to answer
+    }
     this.syncPointer();
   }
 
@@ -323,14 +390,82 @@ class MiltonController {
   }
 
   commandSpeak() {
+    this.whenSeen(() => this.brain.trigger('speak'));
+  }
+
+  /**
+   * Do something that needs him on screen and started. If he is not, bring
+   * him there (and switch him on) first; it follows once he has booted.
+   * @param {() => void} action
+   */
+  whenSeen(action) {
     if (this.poweredOff || !this.anyVisible()) {
-      // bring him on screen (and switch him on) first; the remark follows once he has booted
-      this.pendingSpeak = true;
+      this.pendingSpeak = action;
       vscode.commands.executeCommand(VIEW_ID + '.focus');
       this.setPower(true);
       return;
     }
-    this.brain.trigger('speak');
+    action();
+  }
+
+  /** Put a question on his screen: he says it, then shows the answers to pick from. */
+  ask(step) {
+    if (this.poweredOff) return;
+    this.lastSaid = { event: 'ask', text: step.text, mood: step.mood, id: step.id, options: step.options };
+    this.log.info('asks (' + step.id + '): ' + step.text + ' [' + step.options.join(' | ') + ']');
+    this.broadcast({ type: 'menu', id: step.id, say: step.text, mood: step.mood, question: step.question, options: step.options });
+  }
+
+  /** What he has on file about the user, in his own words. */
+  sayProfile() {
+    const c = this.certification;
+    const t = c.text();
+    const st = this.standing;
+    const next = !st.next ? '' : st.open ? t.profileOpen : format(t.profileWait, { n: st.daysLeft });
+    const text = format(t.profile, Object.assign({}, this.brain.profile, { rank: c.rankName() }));
+    this.speak({ event: 'profile', text: next ? text + ' ' + next : text, mood: 'neutral' });
+  }
+
+  /** Choose the colour of the case from a list that shows which ones his rank has. */
+  async pickCase() {
+    const c = this.certification;
+    const current = this.settings().caseColor;
+    const items = Object.keys(CASE_RANK).map((value) => ({
+      value,
+      label: (this.standing.allows(value) ? '' : '$(lock) ') + t('case.' + value),
+      description: this.standing.allows(value) ? (value === current ? t('case.current') : '') : t('case.needs', c.rankName(CASE_RANK[value])),
+    }));
+    const picked = await vscode.window.showQuickPick(items, { placeHolder: t('case.pick') });
+    if (!picked) return;
+    if (!this.standing.allows(picked.value)) {
+      this.refusedCase = '';
+      this.checkCase(picked.value);
+      return;
+    }
+    await vscode.workspace.getConfiguration('milton').update('caseColor', picked.value, vscode.ConfigurationTarget.Global);
+  }
+
+  /** Type in a founder's key. */
+  async founderKey() {
+    const key = await vscode.window.showInputBox({ prompt: t('founder.prompt'), password: true, ignoreFocusOut: true });
+    if (!key) return;
+    const ok = this.standing.redeem(key);
+    this.log.info(ok ? 'founder key accepted' : 'founder key refused');
+    if (ok) this.onRank(this.standing.rank);
+    const text = this.certification.text();
+    this.whenSeen(() => this.speak({ event: 'founder', text: ok ? text.founder : text.badKey, mood: ok ? 'curious' : 'skeptical', glitch: ok }));
+  }
+
+  /** Erase what he has on file: counters, answers, rank. */
+  async resetProfile() {
+    const yes = t('reset.yes');
+    if ((await vscode.window.showWarningMessage(t('reset.confirm'), { modal: true }, yes)) !== yes) return;
+    this.certification.cancel();
+    this.standing.reset();
+    this.standing.visit();
+    this.brain.resetProfile();
+    this.onRank(this.standing.rank);
+    this.whenSeen(() => this.speak({ event: 'profile', text: this.certification.text().erased, mood: 'neutral' }));
   }
 
   reboot() {
@@ -375,6 +510,7 @@ class MiltonController {
       this.bootedThisSession = true;
       this.bootAll();
     } else {
+      this.certification.cancel();
       if (this.anyVisible()) this.playSound('powerOff');
       else this.sounds.stop();
       this.broadcast({ type: 'power', on: false }, true);
@@ -413,8 +549,17 @@ class MiltonController {
         this.stats.booted++;
         this.log.info('terminal booted');
         if (this.pendingSpeak) {
-          this.pendingSpeak = false;
-          setTimeout(() => this.brain.trigger('speak'), 4500);
+          // what he was brought on screen for, once the greeting is out of the way
+          const action = this.pendingSpeak;
+          this.pendingSpeak = null;
+          setTimeout(action, 4500);
+        } else {
+          // left to himself: a case he had to refuse, or the certification if its time has come
+          const timer = setTimeout(() => {
+            if (!this.watching() || this.certification.active) return;
+            if (!this.checkCase(this.settings().caseColor)) this.certification.offer();
+          }, 9000);
+          if (timer.unref) timer.unref();
         }
         this.announceTracking();
         break;
@@ -431,6 +576,24 @@ class MiltonController {
         if (!this.heard(surface)) break;
         if (message.stop) this.sounds.stopTyping();
         else this.typeSound(message.at, message.sent);
+        break;
+      case 'menuShown':
+        // the answers to pick from are up: the two notes with which he waits
+        if (this.heard(surface)) this.playSound('prompt');
+        break;
+      case 'picked':
+        // An answer was picked: the click, and then, as in the game, it is typed in key by key.
+        if (String(message.id) !== this.certification.pending) break; // to a question no longer being asked
+        this.playSound('select');
+        this.typeSound(message.at, message.sent, 'reply');
+        // any other Milton takes the lines down
+        for (const other of this.surfaces) if (other !== surface && other.ready) other.webview.postMessage({ type: 'menu', close: true });
+        break;
+      case 'answer':
+        // ... and, typed in, it is sent
+        if (String(message.id) !== this.certification.pending) break;
+        this.log.info('answered (' + message.id + '): ' + message.choice);
+        this.certification.answer(String(message.id), Number(message.choice));
         break;
       case 'gesture':
         // his eye blinked, woke, dozed off or changed its look

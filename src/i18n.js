@@ -20,6 +20,16 @@ const STRINGS = {
       'Milton could not start the helper that reads the mouse position, so he only sees what happens inside this window. ({0})',
     'panel.title': 'Milton',
     'status.tooltip': "Show Milton's terminal",
+    'case.pick': 'Colour of the case',
+    'case.classic': 'Beige',
+    'case.blue': 'Dark blue',
+    'case.gold': 'Gold',
+    'case.black': 'Black',
+    'case.current': 'current',
+    'case.needs': 'needs {0} status',
+    'founder.prompt': "Founder's key",
+    'reset.confirm': 'Erase everything Milton has on file about you? Your status goes back to guest.',
+    'reset.yes': 'Erase',
   },
   es: {
     'tracking.notice':
@@ -33,6 +43,16 @@ const STRINGS = {
       'Milton no pudo iniciar el proceso auxiliar que lee la posición del ratón, así que solo ve lo que pasa dentro de esta ventana. ({0})',
     'panel.title': 'Milton',
     'status.tooltip': 'Mostrar el terminal de Milton',
+    'case.pick': 'Color de la carcasa',
+    'case.classic': 'Beis',
+    'case.blue': 'Azul oscuro',
+    'case.gold': 'Dorado',
+    'case.black': 'Negro',
+    'case.current': 'actual',
+    'case.needs': 'pide rango de {0}',
+    'founder.prompt': 'Clave de fundador',
+    'reset.confirm': '¿Borrar todo lo que Milton tiene archivado sobre ti? Tu rango vuelve a invitado.',
+    'reset.yes': 'Borrar',
   },
 };
 

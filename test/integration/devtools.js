@@ -92,6 +92,25 @@ const LOOK = (show) => `(() => {
   };
 })()`;
 
+/** Runs inside Milton's webview: the answers he is showing to pick from, and where the first of them is on his page. */
+const MENU = `(() => {
+  const w = document.getElementById('active-frame').contentWindow;
+  const D = w.MiltonDebug;
+  const L = D.layout;
+  if (!L) return null;
+  const sc = L.P / L.dpr;
+  const top = Math.max(3, (L.sh - D.menu.rows.length * 10) >> 1);
+  const row = D.menu.rows.findIndex((r) => r.option === 0);
+  return {
+    open: D.menu.open,
+    typing: !!D.menu.echo,
+    id: D.menu.id,
+    lines: D.menu.rows.map((r) => r.text),
+    x: L.cssLeft + (L.sx + 14) * sc,
+    y: L.cssTop + (L.sy + top + row * 10 + 4) * sc,
+  };
+})()`;
+
 /** Runs inside Milton's webview: start noting, frame by frame, the size the page has and how wide the monitor is drawn. */
 const RECORD = `(() => {
   const w = document.getElementById('active-frame').contentWindow;
@@ -153,7 +172,7 @@ const WORKBENCH = `(() => {
 
 /**
  * Connect to the workbench and to Milton's webview.
- * @returns {Promise<null | {workbench: Function, milton: Function, look: Function, record: Function, recorded: Function, corner: Function, mouse: Function, close: Function}>} null when no port was given
+ * @returns {Promise<null | {workbench: Function, milton: Function, look: Function, menu: Function, record: Function, recorded: Function, corner: Function, mouse: Function, close: Function}>} null when no port was given
  */
 async function connect() {
   if (!PORT) return null;
@@ -179,6 +198,8 @@ async function connect() {
     milton: () => view.evaluate(MILTON),
     /** The colour of his case and what shows through a glitch; look(n) first lets hidden sentence n through. */
     look: (show) => view.evaluate(LOOK(show)),
+    /** The answers on his screen, and where to click for the first. */
+    menu: () => view.evaluate(MENU),
     /** Start noting what the page draws at every frame; recorded() hands the notes over and starts afresh. */
     record: () => view.evaluate(RECORD),
     recorded: () => view.evaluate(RECORDED),

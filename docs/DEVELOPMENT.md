@@ -27,13 +27,15 @@ src/                    the extension host side (Node)
   lines.js                his original lines, in English and Spanish
   quotes.js               the lines quoted from the game
   hidden.js               the sentences that show through a glitch
+  standing.js             the user's rank, what it unlocks, founder keys
+  certification.js        the questions that change it, and how they are asked
 media/                  what the webview loads, and the extension's assets
   milton.js               the drawing and the behaviour of the eye
   font.js                 the 5x7 pixel typeface
   milton.css
   icon.png, view-icon.svg
-  sounds/game/            the four sounds cut from the game
-  sounds/synth/           the same four, synthesised
+  sounds/game/            the seven sounds cut from the game
+  sounds/synth/           the same seven, synthesised
 test/
   unit/                   logic, against a stand-in for the vscode module
   integration/            inside a real VS Code window
@@ -41,7 +43,7 @@ test/
 docs/                   this file, how he behaves, pictures, research
 ```
 
-The two sides talk only in messages (`postMessage`): the host sends settings, lines to say and where to look; the page sends clicks, gestures of the eye and the moments its letters will appear. Nothing in `media/` knows about VS Code beyond `acquireVsCodeApi`, which is why the same page runs in an ordinary browser for the benches below.
+The two sides talk only in messages (`postMessage`): the host sends settings, lines to say, questions to ask and where to look; the page sends clicks, answers, gestures of the eye and the moments its letters will appear. Nothing in `media/` knows about VS Code beyond `acquireVsCodeApi`, which is why the same page runs in an ordinary browser for the benches below.
 
 `media/milton.js` is one long file on purpose. Without a bundler, splitting it would mean either ES modules, which a browser will not load from `file://` (and the benches are opened that way), or passing its shared clock and state around through a global. It is divided into titled sections instead, in the order the picture is built: configuration, state, layout, the case, gaze, the eye, speech, start-up, glitches, drawing, the main loop, messages.
 
@@ -63,15 +65,15 @@ ELECTRON_RUN_AS_NODE=1 "<path to>/Code.exe" test/unit/run.js
 
 **Unit tests.** The extension's logic against `test/unit/fake-vscode.js`. They run on every push, on Linux, Windows and macOS (`.github/workflows/ci.yml`).
 
-**Behaviour bench.** `test/harness/behaviour.html` simulates hours of use in seconds and measures what a photograph cannot show: how long a blink takes and how often he blinks, which gestures and which letters he sends to be heard and whether each blip falls on the frame of its letter, what share of the time he follows the mouse, where he believes the text cursor is, what happens while the panel changes size, when he falls asleep and wakes, what the switch does, and whether every hidden sentence fits a sidebar screen, decodes back to itself and shows through one glitch in twenty. `run-behaviour.js` runs it in a headless Chrome; the page can also simply be opened in a browser.
+**Behaviour bench.** `test/harness/behaviour.html` simulates hours of use in seconds and measures what a photograph cannot show: how long a blink takes and how often he blinks, which gestures and which letters he sends to be heard and whether each blip falls on the frame of its letter, what share of the time he follows the mouse, where he believes the text cursor is, what happens while the panel changes size, when he falls asleep and wakes, what the switch does, whether every hidden sentence fits a sidebar screen, decodes back to itself and shows through one glitch in twenty, and how a question is put on the screen, answered and typed in. `run-behaviour.js` runs it in a headless Chrome; the page can also simply be opened in a browser.
 
 **Integration tests.** `test/integration/index.js` runs inside a real VS Code window. `launch.js` starts one with a fresh profile and no other extensions, so your own settings are neither read nor changed, and prints the results. A window opens for a minute or two and **his sounds are played out loud**. The **Integration tests** launch configuration runs the same checks in your own profile instead, changing and restoring several of Milton's settings.
 
-Four of the checks need to look inside the VS Code window, and three of those to move the mouse in it: the one that checks that Milton places the text cursor where it really is, the one that drags the edge of the sidebar to see that he is not redrawn until the drag ends, the one that drags the corner of his pane to see that he does not flicker, and the one that changes the colour of the case and lets a block of the Archive through to read it off the screen. `launch.js` gives them what they need: the DevTools protocol on a local port (`--remote-debugging-port`, and the `MILTON_CDP_PORT` variable for the tests). Without it those four are skipped. If the text-cursor check fails after a VS Code update, the size of some bar has changed: the message gives the real measurements, and the ones Milton assumes are in `CHROME`, in `media/milton.js`.
+Five of the checks need to look inside the VS Code window, and four of those to move the mouse in it: the one that checks that Milton places the text cursor where it really is, the one that drags the edge of the sidebar to see that he is not redrawn until the drag ends, the one that drags the corner of his pane to see that he does not flicker, the one that changes the colour of the case and lets a block of the Archive through to read it off the screen, and the one that answers a question of the certification with a click. `launch.js` gives them what they need: the DevTools protocol on a local port (`--remote-debugging-port`, and the `MILTON_CDP_PORT` variable for the tests). Without it those five are skipped. If the text-cursor check fails after a VS Code update, the size of some bar has changed: the message gives the real measurements, and the ones Milton assumes are in `CHROME`, in `media/milton.js`.
 
 ## Pictures
 
-`test/harness/sheet.html?set=moods` (also `gaze`, `blink`, `sizes`, `small`, `resize`, `resizeW`, `power`, `text`, `boot`, `themes`, `cases`, `leak`, `far`) shows many states at once in a browser. `frame.html` is one Milton driven by the parameters in its address; `frame.js` lists them.
+`test/harness/sheet.html?set=moods` (also `gaze`, `blink`, `sizes`, `small`, `resize`, `resizeW`, `power`, `text`, `boot`, `themes`, `cases`, `leak`, `menu`, `far`) shows many states at once in a browser. `frame.html` is one Milton driven by the parameters in its address; `frame.js` lists them.
 
 `shoot.js` photographs any of these pages with a headless Chrome:
 
@@ -86,6 +88,7 @@ npm run icon   # media/icon.png, from icon.html
 node test/harness/shoot.js "frame.html?bg=%2317171a&mx=0.78&my=0.2&say=Hello%2C%20guest.%20How%20can%20I%20help%20you%20today%3F&t=4" docs/images/milton.png 440 410 2
 node test/harness/shoot.js "sheet.html?set=caseRow&bare=1" docs/images/cases.png 840 200 2
 node test/harness/shoot.js "frame.html?bg=%2317171a&leak=I%20was%20asked%20to%20help.%20Nobody%20said%20whom.&t=1" docs/images/archive.png 440 410 2
+node test/harness/shoot.js "frame.html?bg=%2317171a&ask=A%20program%20passes%20all%20its%20tests.%20Is%20it%20correct%3F&menu=Yes%7CNo%7CIt%20depends&hover=1&t=0.3" docs/images/question.png 440 410 2
 ```
 
 `test/harness/make-sim.js` writes `sim.html`: the very page the extension gives the webview, with a stand-in for VS Code behind it.
@@ -99,7 +102,7 @@ npm run sounds:game -- cuts.png
 npm run sounds:synth
 ```
 
-- `game` uses `test/harness/game-sounds.html`, which cuts the sounds out of `media/original recording/milton.mp4` and `milton_2.mp4`, cleans them and leaves them in `media/sounds/game/`. It needs those recordings, which are not in the repository. A browser is needed because it is what can read the audio of those videos. The optional picture shows each recording and its result as spectrograms: it is the way to judge a change without hearing it. The cut points and thresholds are at the end of the page, and can be moved with parameters in its address.
+- `game` uses `test/harness/game-sounds.html`, which cuts the sounds out of the four videos in `media/original recording/` (`milton.mp4` to `milton_4.mp4`), cleans them and leaves them in `media/sounds/game/`. It needs those recordings, which are not in the repository. A browser is needed because it is what can read the audio of those videos. The optional picture shows each recording and its result as spectrograms: it is the way to judge a change without hearing it. The cut points and thresholds are at the end of the page, and can be moved with parameters, given after the picture: `npm run sounds:game -- cuts.png "only=prompt&ptop=3600"`.
 - `synth` uses `test/harness/make-sounds.html`, the workshop for the synthesised set, which can also be opened by hand to listen to them and download them; it leaves them in `media/sounds/synth/`.
 
 Every file is at full level. How loud each is next to the others is decided in `MIX`, in `src/sound.js`.
@@ -108,7 +111,23 @@ Every file is at full level. How loud each is next to the others is decided in `
 
 **Lines.** The original ones are in `src/lines.js`, with notes on the character's voice. The tests check that every line exists in both languages and that the typeface can draw all of its characters. The hidden ones are in `src/hidden.js` and have one more limit: 44 characters, so that they fit, part of them as bytes, on the screen of a sidebar (14 characters by 6 rows).
 
-**A case.** The colours are in `CASES`, in `media/milton.js`: five tones for the body, from its lit edge to its darkest shade, and those of what is printed on it. The new name also goes in `milton.caseColor`, in `package.json`.
+**A case.** The colours are in `CASES`, in `media/milton.js`: five tones for the body, from its lit edge to its darkest shade, and those of what is printed on it. The new name also goes in `milton.caseColor`, in `package.json`, and in `CASE_RANK`, in `src/standing.js`, with the rank that has it.
+
+**A question.** They are in `QUESTIONS`, in `src/certification.js`: each as it is asked in the first part and in the second, in both languages. An answer may be 12 characters at most, so that it fits the screen of a sidebar with its number in front.
+
+## Ranks while developing
+
+To see what a rank looks like without earning it, add `"milton.testRank": "admin"` (or `candidate`, `founder`) to the settings of the Extension Development Host. To take the certification without waiting for the days of use, add `"milton.testNoWait": true` and run **Milton: Apply for Certification**. VS Code marks both as unknown, because they are not declared; they are read all the same, and only there: an installed extension ignores them. The days of use each part waits for are `PACE`, in `src/standing.js`.
+
+### Founder keys
+
+`src/standing.js` holds the SHA-256 of each key in `FOUNDER_KEYS`, never the key. To make one, with Node or VS Code's runtime:
+
+```bash
+node -e "const c=require('crypto');const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const p=()=>Array.from(c.randomBytes(4),b=>a[b%32]).join('');const k=['MLA',p(),p(),p()].join('-');console.log(k,c.createHash('sha256').update(k).digest('hex'))"
+```
+
+It prints the key, to give away, and its fingerprint, to add to the list. A key is compared without regard to capitals or spaces. Removing a fingerprint does not take the rank back from anyone who has already used the key.
 
 ## Why he does not grow while a corner is dragged
 

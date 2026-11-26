@@ -358,6 +358,116 @@
       check('asleep he is silent: dozing off and waking are the only gestures', asleep === 'sleep' && awake === 'sleep,wake', asleep + ' / ' + awake);
     }
 
+    /* ------------------------------------------------------ being answered */
+    {
+      // The host can put a question: he says it, and then lines to pick an
+      // answer from take the glass. The one picked is typed in key by key, as
+      // if by hand, and sent.
+      const panel = (pw, ph) => ({ w: pw, h: ph, dpr: 1 });
+      const fine = 1 / 60;
+      const crt = document.getElementById('crt');
+      const key = (name) => window.dispatchEvent(new KeyboardEvent('keydown', { key: name }));
+      const of = (type) => posted.filter((m) => m.type === type);
+      restart({ sleepAfter: 20, sleepFor: 0 }, 41);
+      D.resizeTo(panel(337, 199)); // a sidebar like the user's
+      D.advance(0.5);
+      D.blink.next = 1e9;
+
+      posted.length = 0;
+      D.message({ type: 'menu', id: 'q1', say: 'Is it correct?', question: 'Is it correct?', mood: 'skeptical', options: ['Yes', 'No', 'It depends'] });
+      D.step(fine);
+      const saysFirst = D.speech.phase !== 'none' && !D.menu.open && of('menuShown').length === 0;
+      for (let t = 0; t < 20 && !D.menu.open; t += fine) D.step(fine);
+      const up = D.menu.open && D.speech.phase === 'none' && of('menuShown').length === 1 && of('menuShown')[0].id === 'q1';
+      const L = D.layout;
+      const fits = D.menu.rows.length <= L.bootRows && D.menu.rows.every((row) => Array.from(row.text).length <= L.bootCols);
+      const numbered = D.menu.rows.filter((row) => row.option >= 0).map((row) => row.text).join('|');
+
+      // while they are up he neither blinks nor dozes, nothing leaks, and nothing else is said
+      D.blink.next = 0;
+      D.advance(25);
+      D.message({ type: 'say', text: 'Not now.' });
+      D.step(fine);
+      const patient = D.menu.open && !D.asleep && D.blink.phase === 'idle' && D.showFragment(0) === false && D.speech.phase === 'none';
+
+      // pointing at an answer lights it; a click picks it
+      const sc = L.P / L.dpr;
+      const top = Math.max(3, (L.sh - D.menu.rows.length * 10) >> 1);
+      const over = (option) => {
+        const row = D.menu.rows.findIndex((r) => r.option === option);
+        return { clientX: L.cssLeft + (L.sx + 20) * sc, clientY: L.cssTop + (L.sy + top + row * 10 + 4) * sc, screenX: 500, screenY: 500, bubbles: true };
+      };
+      window.dispatchEvent(new MouseEvent('mousemove', over(1)));
+      const lit = D.menu.hover === 1;
+      posted.length = 0;
+      crt.dispatchEvent(new MouseEvent('click', over(2)));
+      const picked = of('picked')[0] || { at: [] };
+      const letters = 'It depends'.length;
+      const pickedOk = picked.id === 'q1' && picked.choice === 2 && picked.at.length === letters + 1 && of('answer').length === 0 && of('poke').length === 0;
+      // ... and is typed in: a key at a time, unevenly, then the key that sends it
+      const gaps = picked.at.slice(1).map((v, i) => v - picked.at[i]);
+      const typing = gaps.slice(0, -1);
+      const t0 = D.time;
+      let half = -1;
+      for (let t = 0; t < 5 && of('answer').length === 0; t += fine) {
+        D.step(fine);
+        if (half < 0 && (D.time - t0) * 1000 >= picked.at[4] + 5) half = D.menu.echo ? D.menu.echo.at.filter((ms, k) => k < letters && ms / 1000 <= D.menu.echo.t).length : -2;
+      }
+      const took = D.time - t0;
+      const answer = of('answer')[0] || {};
+      const sent = answer.id === 'q1' && answer.choice === 2 && !D.menu.open && near(took, picked.at[letters] / 1000 + D.ECHO.hold, 0.04);
+
+      // by its number; with the arrows and Enter; and the host can take the lines down
+      D.message({ type: 'menu', id: 'q2', options: ['Yes', 'No'] });
+      D.step(fine);
+      const atOnce = D.menu.open && D.menu.rows.length === 2; // nothing to say first, and no question to show above
+      posted.length = 0;
+      key('2');
+      const byNumber = of('picked').length === 1 && of('picked')[0].choice === 1;
+      key('1');
+      const once = of('picked').length === 1; // while it is being typed in, nothing else can be picked
+      D.advance(3);
+      D.message({ type: 'menu', id: 'q3', options: ['Yes', 'No'] });
+      D.step(fine);
+      key('ArrowUp');
+      const fromBelow = D.menu.hover === 1;
+      key('ArrowDown');
+      posted.length = 0;
+      key('Enter');
+      const byEnter = of('picked').length === 1 && of('picked')[0].choice === 0;
+      D.advance(3);
+      D.message({ type: 'menu', id: 'q4', options: ['Yes', 'No'] });
+      D.step(fine);
+      posted.length = 0;
+      D.message({ type: 'menu', close: true });
+      key('1');
+      const takenDown = !D.menu.open && posted.length === 0;
+      // switched off with the lines up, they are gone
+      D.message({ type: 'menu', id: 'q5', options: ['Yes', 'No'] });
+      D.step(fine);
+      D.message({ type: 'power', on: false });
+      const offClears = !D.menu.open;
+      D.advance(1);
+      D.resizeTo(null);
+      D.startBoot({ quick: true });
+      D.advance(2);
+
+      results.answered = {
+        screen: L.bootCols + ' x ' + L.bootRows,
+        lines: numbered,
+        keysMs: picked.at.join(' '),
+        gapsMs: [Math.min.apply(null, typing), Math.max.apply(null, typing)],
+        typedInSeconds: +took.toFixed(2),
+      };
+      check('a question is said first; the answers go up when he has finished, and the host is told', saysFirst && up, [saysFirst, up].join(' '));
+      check('the answers are numbered and fit the screen of a sidebar', fits && numbered === '1 Yes|2 No|3 It depends', numbered + ' on ' + results.answered.screen);
+      check('while they are up he does not blink, doze, leak or say anything else', patient);
+      check('pointing at an answer lights it, and a click picks it and nothing else', lit && pickedOk, [lit, pickedOk].join(' '));
+      check('the answer picked is typed in key by key, unevenly like a hand, then sent', sent && half === 5 && Math.min.apply(null, typing) >= 50 && Math.max.apply(null, typing) <= 130 && Math.max.apply(null, typing) - Math.min.apply(null, typing) > 15, results.answered.gapsMs.join('-') + ' ms between keys, ' + took.toFixed(2) + ' s in all');
+      check('an answer can be picked by its number, or with the arrows and Enter, and only once', atOnce && byNumber && once && fromBelow && byEnter, [atOnce, byNumber, once, fromBelow, byEnter].join(' '));
+      check('the host can take the answers down, and switching off does too', takenDown && offClears, [takenDown, offClears].join(' '));
+    }
+
     /* ------------------------------------------------- what shows through */
     {
       // Once in a long while a glitch lets a block of the Archive onto the

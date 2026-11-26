@@ -304,6 +304,20 @@
   const leak = { from: -1, until: -1, closing: false, lines: [], text: '', bag: [], shown: 0 };
   const leaking = () => T >= leak.from && T < leak.until;
 
+  /**
+   * A question with lines to pick an answer from (see "Being answered").
+   * `asked` is what the host sent, waiting for him to finish saying it;
+   * once the lines are on the glass it is `open`.
+   */
+  const menu = { open: false, asked: null, id: '', question: '', options: [], rows: [], hover: -1, echo: null };
+  /**
+   * The answer picked is then typed in as if by hand, as the game does:
+   * lead – seconds before the first key; gap – shortest and longest time from
+   * one key to the next; enter – from the last key to the one that sends it;
+   * hold – how long it stays up after that.
+   */
+  const ECHO = { lead: 0.12, gap: [0.05, 0.13], enter: 0.14, hold: 0.3 };
+
   let lastSignature = '';
   let needsLayout = true;
   /** When (on T's clock) a panel that is changing size gets drawn afresh; see onResize. */
@@ -665,6 +679,7 @@
     // Text was wrapped for the old width.
     if (changed) {
       endLeak();
+      if (menu.open) layMenu();
       if (speech.phase !== 'none') restartSpeech(true);
       if (boot.phase === 'text' || boot.phase === 'textHold') wrapBootLines();
     }
@@ -1035,7 +1050,7 @@
   }
 
   function fallAsleep() {
-    if (asleep || boot.phase !== 'done') return;
+    if (asleep || boot.phase !== 'done' || menu.open) return;
     endLeak();
     gesture('sleep');
     asleep = true;
@@ -1059,6 +1074,13 @@
   }
 
   function onPointerMove(e) {
+    if (menu.open && !menu.echo) {
+      const over = menuHit(e);
+      if (over !== menu.hover) {
+        menu.hover = over;
+        lastSignature = '';
+      }
+    }
     ptr.inside = true;
     ptr.x = e.clientX;
     ptr.y = e.clientY;
@@ -1349,7 +1371,7 @@
 
   function blinkNow(hold) {
     if (blink.phase !== 'idle') return;
-    if (leak.closing) return; // his eye is not on the glass: a blink nobody can see would still be heard
+    if (leak.closing || menu.open) return; // his eye is not on the glass: a blink nobody can see would still be heard
     blink.phase = 'closing';
     blink.t = 0;
     blink.hold = hold || BLINK.shut;
@@ -1417,7 +1439,7 @@
     // whether anything has changed, and dozes off again.
     if (asleep) {
       if (cfg.sleepFor > 0 && T - fellAsleepAt >= cfg.sleepFor) wake(true);
-    } else if (cfg.sleepAfter > 0 && T - lastSignOfLife > cfg.sleepAfter) {
+    } else if (!menu.open && !menu.asked && cfg.sleepAfter > 0 && T - lastSignOfLife > cfg.sleepAfter) {
       fallAsleep();
     }
   }
@@ -1597,6 +1619,7 @@
     wrapBootLines();
     hushTyping();
     endLeak();
+    closeMenu();
     speech.phase = 'none';
     reveal = 0;
     asleep = false;
@@ -1623,6 +1646,7 @@
     asleep = false;
     hushTyping();
     endLeak();
+    closeMenu();
     speech.phase = 'none';
     setCaption('');
     glitch.until = -1;
@@ -1851,7 +1875,7 @@
     const all = Array.isArray(cfg.fragments) ? cfg.fragments : [];
     if (!L || !all.length || cfg.reducedMotion || !cfg.crtEffects) return false;
     // not over what he is saying, and not in his sleep
-    if (boot.phase !== 'done' || asleep || speech.phase !== 'none') return false;
+    if (boot.phase !== 'done' || asleep || speech.phase !== 'none' || menu.open || menu.asked) return false;
     for (let tries = which === undefined ? all.length : 1; tries > 0; tries--) {
       let i = which;
       if (i === undefined) {
@@ -1897,6 +1921,167 @@
         Font.draw(lv, L.sw, L.sh, x, y0 + i * LINE_H, part.s, part.hex ? 3 : 4);
         x += (Font.length(part.s) + 1) * Font.ADVANCE;
       }
+    });
+  }
+
+  /* ====================================================================
+   * Being answered
+   *
+   * The host can put a question to the user: something for Milton to say,
+   * and then lines to pick an answer from, which take the glass until one
+   * is picked (a click on it, its number, or the arrows and Enter) or the
+   * host takes them away. As in the game, the terminal asks and waits.
+   * ================================================================== */
+
+  /** @param {{id: string, say?: string, mood?: string, question?: string, options: string[]}} msg */
+  function askMenu(msg) {
+    if (boot.phase === 'off' || boot.phase === 'shutdown') return;
+    closeMenu();
+    const options = (Array.isArray(msg.options) ? msg.options : []).map(String).slice(0, 9);
+    if (!options.length) return;
+    menu.asked = { id: String(msg.id || ''), options, question: String(msg.question || '') };
+    if (!msg.say) return;
+    if (boot.phase === 'done') say(msg.say, msg);
+    else {
+      // still starting up: he asks once his eye is open
+      boot.greeting = msg.say;
+      boot.greetingMood = msg.mood || '';
+    }
+  }
+
+  /** Where the first line goes, from the top of the glass. */
+  const menuTop = () => Math.max(3, (L.sh - menu.rows.length * LINE_H) >> 1);
+
+  /** Lay the lines out for the glass as it is now. */
+  function layMenu() {
+    const cols = Math.max(4, L.bootCols);
+    const rows = [];
+    // each answer on a line of its own, numbered; a long one runs on underneath
+    menu.options.forEach((text, i) => {
+      Font.wrap(text, Math.max(2, cols - 2)).forEach((line, k) => rows.push({ option: i, text: (k === 0 ? i + 1 + ' ' : '  ') + line }));
+    });
+    // the question again above them, dimmer, where there is room for it
+    const question = menu.question ? Font.wrap(menu.question, cols) : [];
+    const above = question.length && question.length + 1 + rows.length <= L.bootRows ? question.map((text) => ({ option: -1, text, dim: true })).concat({ option: -1, text: '' }) : [];
+    menu.rows = above.concat(rows);
+    lastSignature = '';
+  }
+
+  /** He has finished asking: the lines go up. */
+  function openMenu() {
+    const asked = menu.asked;
+    menu.asked = null;
+    if (!L || !asked) return;
+    endLeak();
+    menu.id = asked.id;
+    menu.question = asked.question;
+    menu.options = asked.options;
+    menu.hover = -1;
+    menu.open = true;
+    layMenu();
+    lastSignOfLife = T;
+    setCaption((menu.question ? menu.question + ' ' : '') + menu.options.map((text, i) => i + 1 + ') ' + text).join('  '));
+    post({ type: 'menuShown', id: menu.id });
+  }
+
+  function closeMenu() {
+    if (!menu.open && !menu.asked) return;
+    menu.open = false;
+    menu.asked = null;
+    menu.rows = [];
+    menu.hover = -1;
+    menu.echo = null;
+    lastSignature = '';
+  }
+
+  /** Which answer is under a mouse event, or -1. */
+  function menuHit(e) {
+    if (!L || !menu.open) return -1;
+    const sc = cssScale();
+    const x = (e.clientX - L.cssLeft) / sc - L.sx;
+    const y = (e.clientY - L.cssTop) / sc - L.sy;
+    if (x < 0 || x >= L.sw || y < menuTop() || y >= L.sh) return -1;
+    const row = menu.rows[Math.floor((y - menuTop()) / LINE_H)];
+    return row ? row.option : -1;
+  }
+
+  /**
+   * An answer was picked. The other lines go, and it is typed in key by
+   * key; the host is told at once (for the click, and when each key will
+   * sound), and again when it has been typed and is sent.
+   */
+  function pickOption(i) {
+    if (!menu.open || menu.echo || !(i >= 0 && i < menu.options.length)) return false;
+    const letters = Array.from(menu.options[i]);
+    const at = [];
+    let t = ECHO.lead;
+    if (!cfg.reducedMotion) {
+      for (let k = 0; k < letters.length; k++) {
+        at.push(Math.round(t * 1000));
+        t += k < letters.length - 1 ? ECHO.gap[0] + rng() * (ECHO.gap[1] - ECHO.gap[0]) : ECHO.enter;
+      }
+      at.push(Math.round(t * 1000)); // the key that sends it
+    }
+    menu.echo = { choice: i, letters, at, t: 0, end: cfg.reducedMotion ? 0 : t + ECHO.hold };
+    menu.hover = -1;
+    lastSignOfLife = T;
+    lastSignature = '';
+    post({ type: 'picked', id: menu.id, choice: i, at, sent: Date.now() });
+    return true;
+  }
+
+  /** How many of its letters are typed in so far. */
+  const echoed = () => menu.echo.at.filter((ms, k) => k < menu.echo.letters.length && ms / 1000 <= menu.echo.t).length;
+
+  function updateMenu(dt) {
+    if (menu.asked && speech.phase === 'none' && boot.phase === 'done') openMenu();
+    if (!menu.echo) return;
+    menu.echo.t += dt;
+    if (menu.echo.t < menu.echo.end) return;
+    // typed in and sent: the glass is his again
+    const id = menu.id;
+    const choice = menu.echo.choice;
+    closeMenu();
+    setCaption('');
+    post({ type: 'answer', id, choice });
+  }
+
+  /** A key was pressed while the lines are up. Says whether it was one of theirs. */
+  function menuKey(key) {
+    if (!menu.open || menu.echo) return false;
+    const count = menu.options.length;
+    if (key >= '1' && key <= '9') return pickOption(Number(key) - 1);
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      const down = key === 'ArrowDown';
+      menu.hover = menu.hover < 0 ? (down ? 0 : count - 1) : (menu.hover + (down ? 1 : count - 1)) % count;
+      lastSignature = '';
+      return true;
+    }
+    if (key === 'Enter' && menu.hover >= 0) return pickOption(menu.hover);
+    return false;
+  }
+
+  function drawMenu(lv) {
+    const top = menuTop();
+    const blinkOn = Math.floor(T * 2.2) % 2 === 0;
+    if (menu.echo) {
+      // the question stays; where the answers were, the one picked is typed in
+      const first = menu.rows.findIndex((row) => row.option >= 0);
+      for (let i = 0; i < first; i++) Font.draw(lv, L.sw, L.sh, 3, top + i * LINE_H, menu.rows[i].text, 2);
+      const n = echoed();
+      const typed = Font.wrap(menu.echo.letters.slice(0, n).join(''), Math.max(2, L.bootCols - 1));
+      let end = 3;
+      typed.forEach((line, k) => (end = Font.draw(lv, L.sw, L.sh, 3, top + (first + k) * LINE_H, line, 3)));
+      const sent = menu.echo.t * 1000 >= menu.echo.at[menu.echo.at.length - 1];
+      if (!sent && end + Font.GLYPH_W <= L.sw - 1) Font.draw(lv, L.sw, L.sh, end, top + (first + Math.max(0, typed.length - 1)) * LINE_H, '█', 4);
+      return;
+    }
+    menu.rows.forEach((row, i) => {
+      const lit = row.option >= 0 && row.option === menu.hover;
+      const end = Font.draw(lv, L.sw, L.sh, 3, top + i * LINE_H, row.text, row.dim ? 2 : lit ? 4 : 3);
+      // the block cursor waits at the end of the answer under the pointer
+      const last = !menu.rows[i + 1] || menu.rows[i + 1].option !== row.option;
+      if (lit && last && blinkOn && end + Font.GLYPH_W <= L.sw - 1) Font.draw(lv, L.sw, L.sh, end, top + i * LINE_H, '█', 4);
     });
   }
 
@@ -2329,6 +2514,8 @@
     const phase = boot.phase === 'shutdown' ? boot.was : boot.phase;
     if (phase === 'text' || phase === 'textHold') {
       drawBootText(lv);
+    } else if (menu.open && (phase === 'wake' || phase === 'done')) {
+      drawMenu(lv);
     } else if (leaking()) {
       drawLeak(lv);
     } else if (phase === 'wake' || phase === 'done') {
@@ -2371,6 +2558,7 @@
       q(power),
       glitch.shift ? glitch.nextShuffle : 0,
       leaking() ? leak.shown : 0,
+      menu.open ? menu.id + '/' + menu.rows.length + '/' + menu.hover + (menu.echo ? '/' + echoed() + (menu.echo.t * 1000 >= menu.echo.at[menu.echo.at.length - 1]) : '') : '',
       ledLevel(),
       asleep ? Math.floor((T - fellAsleepAt) * 0.9) % 3 : 0,
     ].join(',');
@@ -2387,6 +2575,7 @@
     if (!L) return;
     updateBoot(dt);
     updateSpeech(dt);
+    updateMenu(dt);
     updateEye(dt);
     updateGlitch();
     const sig = signature();
@@ -2438,6 +2627,7 @@
         startBoot(msg);
         break;
       case 'say':
+        if (menu.open) break; // he is waiting for an answer: one thing at a time
         if (boot.phase === 'done') say(msg.text, msg);
         else if (boot.phase !== 'off') {
           // still starting up: say it once the eye is open
@@ -2492,6 +2682,12 @@
       case 'glitch':
         startGlitch(msg.seconds);
         break;
+      case 'menu':
+        if (msg.close) {
+          closeMenu();
+          setCaption('');
+        } else askMenu(msg);
+        break;
       case 'blink':
         blinkNow(msg.hold);
         break;
@@ -2534,6 +2730,7 @@
     }
     signOfLife();
     if (boot.phase !== 'done') return;
+    if (menu.open || menu.asked) return; // he is asking something: a prod is not an answer
     grabAttention(4); // he looks at whoever is prodding him
     if (target === 'eye') {
       blinkNow(0.3);
@@ -2569,7 +2766,12 @@
     window.addEventListener('contextmenu', (ev) => ev.preventDefault());
     canvas.addEventListener('click', (ev) => {
       const target = hitTest(ev);
-      if (target) poke(target);
+      // with lines up to pick from, a click is an answer (the light is still the switch)
+      if (menu.open && target !== 'power') pickOption(menu.echo ? -1 : menuHit(ev));
+      else if (target) poke(target);
+    });
+    window.addEventListener('keydown', (ev) => {
+      if (menuKey(ev.key)) ev.preventDefault();
     });
     canvas.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter' || ev.key === ' ') {
@@ -2647,6 +2849,12 @@
     },
     layFragment,
     showFragment,
+    menu,
+    askMenu,
+    pickOption,
+    menuHit,
+    menuKey,
+    ECHO,
     CASES,
     chooseLayout,
     geometry,
