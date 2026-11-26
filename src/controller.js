@@ -293,8 +293,8 @@ class MiltonController {
   }
 
   /**
-   * Called as the extension starts: with sounds wanted and Milton switched
-   * on, the first one is a moment away. On Windows the program that plays
+   * Called as the extension starts, and when his view comes back into sight:
+   * with sounds wanted and Milton switched on, the next one is a moment away. On Windows the program that plays
    * them takes a few tenths of a second to start; start it now.
    */
   warmUp() {
@@ -349,7 +349,12 @@ class MiltonController {
   resolveWebviewView(view) {
     this.log.info('sidebar view requested');
     const surface = this.attach(view.webview, () => view.visible, 'view');
-    view.onDidChangeVisibility(() => this.onVisibility());
+    view.onDidChangeVisibility(() => {
+      // Back in sight, his page is loaded afresh and he switches on again, with the sound of it.
+      // On Windows the program that plays it takes a moment to start: start it now.
+      if (view.visible) this.warmUp();
+      this.onVisibility();
+    });
     view.onDidDispose(() => this.detach(surface));
   }
 
@@ -560,10 +565,11 @@ class MiltonController {
           break;
         }
         this.log.info('webview ready; starting ' + (this.bootedThisSession ? 'quickly' : 'with the full boot sequence'));
-        // The full start-up sequence, sound included, plays once per VS Code
+        // The full start-up sequence, text and all, plays once per VS Code
         // session; a view that is merely shown again just switches back on.
+        // Either way his screen comes on, and that is always heard.
         this.boot(surface, !this.bootedThisSession);
-        if (!this.bootedThisSession) this.playSound('powerOn');
+        this.playSound('powerOn');
         this.bootedThisSession = true;
         this.syncPointer();
         break;

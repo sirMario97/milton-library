@@ -924,11 +924,25 @@ test('controller: the light switches him off and on, with a sound each way, and 
   assert.strictEqual(controller.watching(), true);
   assert.deepStrictEqual(played, ['powerOn@0.18'], 'starting up makes the switch-on sound, at the default volume');
 
-  // a second Milton shown later comes on quietly
-  const quiet = controller.openPanel();
-  quiet.fromPage({ type: 'ready' });
-  assert.strictEqual(played.length, 1);
-  quiet.onDidDispose.fire();
+  // Hidden and shown again, his page is loaded afresh: he switches back on, without the
+  // start-up text this time, and with the same sound. Whenever a screen comes on, it is heard.
+  view.visible = false;
+  view.onDidChangeVisibility.fire();
+  let warmed = 0;
+  controller.sounds.warm = () => warmed++;
+  view.visible = true;
+  view.onDidChangeVisibility.fire();
+  assert.strictEqual(warmed, 1, 'the player is started as he comes back into sight, ahead of the sound');
+  view.posted.length = 0;
+  view.fromPage({ type: 'ready' });
+  assert.strictEqual(view.posted.find((m) => m.type === 'boot').quick, true);
+  assert.deepStrictEqual(played, ['powerOn@0.18', 'powerOn@0.18']);
+  // ... a second Milton's too
+  const another = controller.openPanel();
+  another.fromPage({ type: 'ready' });
+  assert.strictEqual(played.length, 3);
+  another.onDidDispose.fire();
+  played.length = 1;
 
   view.posted.length = 0;
   view.fromPage({ type: 'power', on: false });
@@ -1323,10 +1337,12 @@ test('controller: his writing and his eye are heard, from one Milton at a time',
   view.fromPage({ type: 'typing', stop: true });
   assert.deepStrictEqual(heard, ['move@0.18/game', 'type3@0.18/game', 'hush']);
 
-  // a second Milton blinks and writes for itself; only the first one in sight is heard
+  // a second Milton blinks and writes for itself; once its screen has come on, only the first one in sight is heard
   heard.length = 0;
   const panel = controller.openPanel();
   panel.fromPage({ type: 'ready' });
+  assert.deepStrictEqual(heard, ['powerOn@0.18/game']);
+  heard.length = 0;
   panel.fromPage({ type: 'gesture', kind: 'blink' });
   panel.fromPage({ type: 'typing', at: [90] });
   assert.deepStrictEqual(heard, []);

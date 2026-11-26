@@ -582,6 +582,39 @@ async function run() {
     }
   });
 
+  await check('hidden and shown again, his screen comes on with its sound', async () => {
+    const sounds = controller.sounds;
+    await quiet();
+    await vscode.commands.executeCommand('workbench.action.closeSidebar');
+    await waitFor('him to be out of sight', () => !controller.anyVisible(), 5000);
+    await sleep(500);
+    // the worst case: nothing has sounded for a while, and the program that plays the sounds has gone
+    sounds.rest();
+    const before = { ready: controller.stats.ready, booted: controller.stats.booted, on: sounds.counts.powerOn };
+    const play = controller.playSound;
+    let asked = 0;
+    let playing = 0;
+    controller.playSound = function (name) {
+      const done = play.call(this, name);
+      if (name === 'powerOn') {
+        asked = Date.now();
+        done.then(() => (playing = Date.now()));
+      }
+      return done;
+    };
+    try {
+      await vscode.commands.executeCommand('milton.terminal.focus');
+      await waitFor('his page to be loaded afresh', () => controller.stats.ready > before.ready, 10000);
+      await waitFor('the switch-on sound to be playing', () => playing > 0, 5000);
+      assert.strictEqual(sounds.counts.powerOn, before.on + 1, 'the switch-on sound, once');
+      await waitFor('him to be back', () => controller.stats.booted > before.booted, 10000);
+    } finally {
+      controller.playSound = play;
+    }
+    await quiet();
+    return 'the sound was playing ' + (playing - asked) + ' ms after his screen was told to come on';
+  });
+
   await check('the editor-area panel opens and boots', async () => {
     const before = controller.stats.ready;
     await vscode.commands.executeCommand('milton.openPanel');

@@ -85,7 +85,7 @@ Milton has seven sounds:
 
 | Sound | When it is heard |
 |---|---|
-| Switch-on | when he starts (the first time his panel appears in a VS Code session), on a reboot and when he is switched on |
+| Switch-on | whenever his screen comes on: when his panel appears (at the start of a session, and each time it is shown again after being hidden or collapsed), on a reboot and when he is switched on |
 | Switch-off | when he is switched off |
 | Eye movement | when he blinks, when his look changes, when his eye opens, and when he dozes off and wakes |
 | Letter | a blip for every letter he writes; spaces are silent |
@@ -93,7 +93,7 @@ Milton has seven sounds:
 | Pick | a click when an answer is picked |
 | Answer key | a tap for each key as that answer is typed in, and one more for the key that sends it |
 
-He has two voices. One is for the switch-on, the switch-off, the letters and the keys of an answer, and it says one thing at a time: a switch cuts off whatever he was writing. The other is his eye's, which is heard while he writes too; the prompt and the pick use it as well. Two gestures in a row (a blink and a frown at once) sound as one, and his eye keeps quiet while a switch sound is playing. Asleep he makes no sound. With several Miltons in sight only one is heard.
+He has two voices. One is for the switch-on, the switch-off, the letters and the keys of an answer, and it says one thing at a time: a switch cuts off whatever he was writing. The other is his eye's, which is heard while he writes too; the prompt and the pick use it as well. Two gestures in a row (a blink and a frown at once) sound as one, and his eye keeps quiet while a switch sound is playing. Asleep he makes no sound. With several Miltons in sight only one is heard, though each is heard coming on.
 
 **Where they come from.** There are two sets of the same seven sounds, and `milton.gameSounds` chooses between them:
 
