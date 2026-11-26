@@ -28,6 +28,20 @@
         display: block;
         border: 1px solid #555;
       }
+      body.bare {
+        padding: 0;
+        background: #17171a;
+      }
+      body.bare #grid {
+        gap: 0;
+        flex-wrap: nowrap;
+      }
+      body.bare figcaption {
+        display: none;
+      }
+      body.bare iframe {
+        border: 0;
+      }
     </style>
   </head>
   <body>
@@ -142,6 +156,8 @@
           { label: c + ' / light', w: 300, h: 250, q: 'id=cl&case=' + c + '&bg=' + encodeURIComponent('#f3f3f3') + '&mx=0.7&my=0.2' },
           { label: c + ' / sidebar', w: 337, h: 199, q: 'id=cs&case=' + c + '&bg=' + encodeURIComponent('#181818') + '&mx=0.7&my=0.2' },
         ]),
+        // the four in a row, for the picture in the README (with &bare=1)
+        caseRow: ['classic', 'blue', 'gold', 'black'].map((c) => ({ label: c, w: 210, h: 200, q: 'id=cr&case=' + c + '&bg=' + encodeURIComponent('#17171a') + '&mx=0.7&my=0.2' })),
         // a block of the Archive showing through a glitch
         leak: [
           ['sidebar', 337, 199, 'I was asked to help. Nobody said whom.', 0],
@@ -176,6 +192,8 @@
       const params = new URLSearchParams(location.search);
       const set = SETS[params.get('set') || 'moods'] || SETS.moods;
       const grid = document.getElementById('grid');
+      // bare=1: nothing but the frames, edge to edge, for a picture to publish
+      if (params.get('bare') === '1') document.body.classList.add('bare');
       const captions = new Map();
       for (const item of set) {
         const fig = document.createElement('figure');

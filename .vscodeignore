@@ -1,9 +1,11 @@
 # Not part of the published extension
+.github/**
 .vscode/**
+docs/**
 test/**
-research_notes/**
-reports/**
 bugs/**
 # the recordings the game sounds were cut from; only media/sounds/ is needed
 media/original recording/**
+.editorconfig
+.gitattributes
 .gitignore

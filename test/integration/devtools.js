@@ -153,7 +153,7 @@ const WORKBENCH = `(() => {
 
 /**
  * Connect to the workbench and to Milton's webview.
- * @returns {Promise<null | {workbench: Function, milton: Function, mouse: Function, close: Function}>} null when no port was given
+ * @returns {Promise<null | {workbench: Function, milton: Function, look: Function, record: Function, recorded: Function, corner: Function, mouse: Function, close: Function}>} null when no port was given
  */
 async function connect() {
   if (!PORT) return null;

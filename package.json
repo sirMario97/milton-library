@@ -5,8 +5,25 @@
   "version": "0.2.0",
   "icon": "media/icon.png",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sirMario97/Milton-Libary-Extension.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sirMario97/Milton-Libary-Extension/issues"
+  },
+  "homepage": "https://github.com/sirMario97/Milton-Libary-Extension#readme",
   "engines": {
     "vscode": "^1.85.0"
+  },
+  "scripts": {
+    "test": "node test/unit/run.js",
+    "test:behaviour": "node test/harness/run-behaviour.js",
+    "test:integration": "node test/integration/launch.js",
+    "shoot": "node test/harness/shoot.js",
+    "icon": "node test/harness/shoot.js icon.html media/icon.png 256 256",
+    "sounds:game": "node test/harness/render-sounds.js game",
+    "sounds:synth": "node test/harness/render-sounds.js synth"
   },
   "categories": [
     "Other"
@@ -24,7 +41,7 @@
     "ui",
     "workspace"
   ],
-  "main": "./extension.js",
+  "main": "./src/extension.js",
   "activationEvents": [
     "onStartupFinished"
   ],

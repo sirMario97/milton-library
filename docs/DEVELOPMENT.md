@@ -1,0 +1,130 @@
+# Development
+
+Everything is plain JavaScript. There is no build step and there are no dependencies: what is in the repository is what runs.
+
+- [Layout](#layout)
+- [Tests](#tests)
+- [Pictures](#pictures)
+- [Sounds](#sounds)
+- [Adding things](#adding-things)
+- [Why he does not grow while a corner is dragged](#why-he-does-not-grow-while-a-corner-is-dragged)
+- [Before publishing](#before-publishing)
+
+## Layout
+
+```
+package.json            the manifest: view, commands, settings
+package.nls*.json       its strings, in English and Spanish
+src/                    the extension host side (Node)
+  extension.js            entry point
+  controller.js           panels, commands, settings, switching on and off
+  brain.js                when he speaks and what he says (waits, odds)
+  observer.js             what the person programming is doing
+  pointer.js              helper processes that read the pointer (Windows, macOS, Linux)
+  sound.js                playing his sounds through the operating system
+  html.js                 the page given to the webview
+  i18n.js                 the few strings VS Code shows on his behalf
+  lines.js                his original lines, in English and Spanish
+  quotes.js               the lines quoted from the game
+  hidden.js               the sentences that show through a glitch
+media/                  what the webview loads, and the extension's assets
+  milton.js               the drawing and the behaviour of the eye
+  font.js                 the 5x7 pixel typeface
+  milton.css
+  icon.png, view-icon.svg
+  sounds/game/            the four sounds cut from the game
+  sounds/synth/           the same four, synthesised
+test/
+  unit/                   logic, against a stand-in for the vscode module
+  integration/            inside a real VS Code window
+  harness/                benches and tools that need a browser
+docs/                   this file, how he behaves, pictures, research
+```
+
+The two sides talk only in messages (`postMessage`): the host sends settings, lines to say and where to look; the page sends clicks, gestures of the eye and the moments its letters will appear. Nothing in `media/` knows about VS Code beyond `acquireVsCodeApi`, which is why the same page runs in an ordinary browser for the benches below.
+
+`media/milton.js` is one long file on purpose. Without a bundler, splitting it would mean either ES modules, which a browser will not load from `file://` (and the benches are opened that way), or passing its shared clock and state around through a global. It is divided into titled sections instead, in the order the picture is built: configuration, state, layout, the case, gaze, the eye, speech, start-up, glitches, drawing, the main loop, messages.
+
+The recordings the game sounds were cut from live in `media/original recording/` on the author's machine. They are not in the repository and are not packaged.
+
+## Tests
+
+```bash
+npm test                  # test/unit/run.js
+npm run test:behaviour    # test/harness/run-behaviour.js
+npm run test:integration  # test/integration/launch.js
+```
+
+The scripts that drive a headless Chrome (the behaviour bench, `shoot.js`, `render-sounds.js`) need Node 22 or later, for its built-in `WebSocket`; the others run on older versions. Without Node, VS Code's own runtime will do for all of them:
+
+```bash
+ELECTRON_RUN_AS_NODE=1 "<path to>/Code.exe" test/unit/run.js
+```
+
+**Unit tests.** The extension's logic against `test/unit/fake-vscode.js`. They run on every push, on Linux, Windows and macOS (`.github/workflows/ci.yml`).
+
+**Behaviour bench.** `test/harness/behaviour.html` simulates hours of use in seconds and measures what a photograph cannot show: how long a blink takes and how often he blinks, which gestures and which letters he sends to be heard and whether each blip falls on the frame of its letter, what share of the time he follows the mouse, where he believes the text cursor is, what happens while the panel changes size, when he falls asleep and wakes, what the switch does, and whether every hidden sentence fits a sidebar screen, decodes back to itself and shows through one glitch in twenty. `run-behaviour.js` runs it in a headless Chrome; the page can also simply be opened in a browser.
+
+**Integration tests.** `test/integration/index.js` runs inside a real VS Code window. `launch.js` starts one with a fresh profile and no other extensions, so your own settings are neither read nor changed, and prints the results. A window opens for a minute or two and **his sounds are played out loud**. The **Integration tests** launch configuration runs the same checks in your own profile instead, changing and restoring several of Milton's settings.
+
+Four of the checks need to look inside the VS Code window, and three of those to move the mouse in it: the one that checks that Milton places the text cursor where it really is, the one that drags the edge of the sidebar to see that he is not redrawn until the drag ends, the one that drags the corner of his pane to see that he does not flicker, and the one that changes the colour of the case and lets a block of the Archive through to read it off the screen. `launch.js` gives them what they need: the DevTools protocol on a local port (`--remote-debugging-port`, and the `MILTON_CDP_PORT` variable for the tests). Without it those four are skipped. If the text-cursor check fails after a VS Code update, the size of some bar has changed: the message gives the real measurements, and the ones Milton assumes are in `CHROME`, in `media/milton.js`.
+
+## Pictures
+
+`test/harness/sheet.html?set=moods` (also `gaze`, `blink`, `sizes`, `small`, `resize`, `resizeW`, `power`, `text`, `boot`, `themes`, `cases`, `leak`, `far`) shows many states at once in a browser. `frame.html` is one Milton driven by the parameters in its address; `frame.js` lists them.
+
+`shoot.js` photographs any of these pages with a headless Chrome:
+
+```bash
+node test/harness/shoot.js "sheet.html?set=moods" moods.png
+```
+
+The pictures in the repository are made with it:
+
+```bash
+npm run icon   # media/icon.png, from icon.html
+node test/harness/shoot.js "frame.html?bg=%2317171a&mx=0.78&my=0.2&say=Hello%2C%20guest.%20How%20can%20I%20help%20you%20today%3F&t=4" docs/images/milton.png 440 410 2
+node test/harness/shoot.js "sheet.html?set=caseRow&bare=1" docs/images/cases.png 840 200 2
+node test/harness/shoot.js "frame.html?bg=%2317171a&leak=I%20was%20asked%20to%20help.%20Nobody%20said%20whom.&t=1" docs/images/archive.png 440 410 2
+```
+
+`test/harness/make-sim.js` writes `sim.html`: the very page the extension gives the webview, with a stand-in for VS Code behind it.
+
+## Sounds
+
+Both sets are made again by `test/harness/render-sounds.js`, which serves the project to a headless Chrome and saves the `WAV` files the page hands back:
+
+```bash
+npm run sounds:game -- cuts.png
+npm run sounds:synth
+```
+
+- `game` uses `test/harness/game-sounds.html`, which cuts the sounds out of `media/original recording/milton.mp4` and `milton_2.mp4`, cleans them and leaves them in `media/sounds/game/`. It needs those recordings, which are not in the repository. A browser is needed because it is what can read the audio of those videos. The optional picture shows each recording and its result as spectrograms: it is the way to judge a change without hearing it. The cut points and thresholds are at the end of the page, and can be moved with parameters in its address.
+- `synth` uses `test/harness/make-sounds.html`, the workshop for the synthesised set, which can also be opened by hand to listen to them and download them; it leaves them in `media/sounds/synth/`.
+
+Every file is at full level. How loud each is next to the others is decided in `MIX`, in `src/sound.js`.
+
+## Adding things
+
+**Lines.** The original ones are in `src/lines.js`, with notes on the character's voice. The tests check that every line exists in both languages and that the typeface can draw all of its characters. The hidden ones are in `src/hidden.js` and have one more limit: 44 characters, so that they fit, part of them as bytes, on the screen of a sidebar (14 characters by 6 rows).
+
+**A case.** The colours are in `CASES`, in `media/milton.js`: five tones for the body, from its lit edge to its darkest shade, and those of what is printed on it. The new name also goes in `milton.caseColor`, in `package.json`.
+
+## Why he does not grow while a corner is dragged
+
+When the corner of a pane is dragged, VS Code lays it out twice for every move of the mouse: first with the new width and the height it had before the drag began, then with the new height. The page inside is given both sizes (measured: `300x120, 300x124, 303x120, 303x128…`) and for a frame or more really has the old height: whatever it draws below that is not seen. If Milton followed every size he would jump between two of them for the whole of the drag. So when one side keeps coming back to the same length while the other changes, he keeps to the smaller of the two (`steadySize` in `media/milton.js`) and is drawn afresh when the to-and-fro stops.
+
+For the same reason, while an edge is being dragged the picture he already has is only stretched, and he is drawn afresh once when the size holds still.
+
+## Before publishing
+
+Packaging needs Node.js (`npx @vscode/vsce package`). Before that:
+
+- add a `publisher` to `package.json` and remove `"private": true`;
+- choose a licence for the code and add it as `LICENSE` (Open VSX requires one);
+- ask Croteam for its approval of the quoted lines, or take them out (`src/quotes.js`, and `SEALED` in `src/hidden.js`);
+- ask for it for the sounds taken from the game too, or take them out: deleting `media/sounds/game/` is enough, and Milton then uses the synthesised ones;
+- try the helper processes on macOS and Linux;
+- keep the notice that the project is unofficial, and keep it free.
+
+`docs/research/talos-principle-and-milton.es.md` (in Spanish) gathers the research the project is based on, with the details on publishing and on intellectual property.

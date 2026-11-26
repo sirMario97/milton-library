@@ -49,7 +49,10 @@ const SETS = ['game', 'synth'];
  */
 const MIX = { powerOn: 1, powerOff: 1, move: 0.15, key: 0.08 };
 
-/** Which voice each sound is played on. */
+/**
+ * Which voice each sound is played on.
+ * @type {Record<string, 'voice' | 'eye'>}
+ */
 const CHANNEL = { powerOn: 'voice', powerOff: 'voice', key: 'voice', move: 'eye' };
 
 /** On the first voice a switch outranks his writing: it cuts it short and is never cut short by it. */
@@ -413,7 +416,8 @@ class SoundPlayer {
   async play(name, opts) {
     opts = opts || {};
     const volume = Math.max(0, (opts.volume !== undefined ? Number(opts.volume) : 1) * (MIX[name] || 0));
-    if (!BUILT_IN[name] || name === 'key' || !(volume > 0)) return null;
+    // (the letters have their own way in, type(): a caller that asks for one here gets nothing)
+    if (!BUILT_IN[name] || /** @type {string} */ (name) === 'key' || !(volume > 0)) return null;
     const now = Date.now();
     if (name === 'move') {
       // His eye has a voice of its own and is heard over his writing. It keeps

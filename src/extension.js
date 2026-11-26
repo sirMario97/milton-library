@@ -1,6 +1,11 @@
 'use strict';
 
-const { MiltonController } = require('./src/controller');
+/*
+ * Entry point: VS Code calls activate() once the window has finished
+ * starting (see "activationEvents" in package.json).
+ */
+
+const { MiltonController } = require('./controller');
 
 /** @type {MiltonController | undefined} */
 let controller;

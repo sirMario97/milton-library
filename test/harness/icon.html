@@ -17,10 +17,11 @@
   </head>
   <body>
     <!--
-      The extension's icon is a photograph of the real thing. Capture the
-      top-left 256x256 of this page (see README, "Desarrollo") and save it
-      as media/icon.png.
+      The extension's icon is a photograph of the real thing, with his eye
+      built out of characters as it always is:
+
+        node test/harness/shoot.js icon.html media/icon.png 256 256
     -->
-    <iframe width="256" height="256" src="frame.html?bg=%2317171a&eye=human&fx=0&mx=0.78&my=0.2&t=1.2"></iframe>
+    <iframe width="256" height="256" src="frame.html?bg=%2317171a&eye=ascii&fx=0&mx=0.78&my=0.2&t=1.2"></iframe>
   </body>
 </html>

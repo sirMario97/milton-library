@@ -1,0 +1,142 @@
+# How Milton behaves
+
+What he looks at, what he sounds like and how often he speaks, with the numbers behind each. The settings named here are listed in the [README](../README.md#settings).
+
+- [How he divides his attention](#how-he-divides-his-attention)
+- [Sounds](#sounds)
+- [How often he speaks](#how-often-he-speaks)
+- [Lines from the game](#lines-from-the-game)
+- [What shows through](#what-shows-through)
+
+## How he divides his attention
+
+Milton does not stare at the mouse all day. His time is cut into stretches of a few seconds, and in each he either **follows what is going on** or **looks around on his own**:
+
+| Whole-screen tracking | Follows what is going on | Looks around | What counts as "what is going on" |
+|---|---|---|---|
+| On (the default) | 80% | 20% | The mouse anywhere on screen, and everything in the next row |
+| Off | 20% | 80% | Only what happens inside the VS Code window: the mouse over his panel, the text cursor, what you hover or scroll in the editor, tasks, the terminal, debugging, files |
+
+Some things get his attention even when his mind is elsewhere: a click on him, a task starting or ending, a debug session beginning, a save with errors.
+
+The eye button in the header of his panel stops whole-screen tracking; while it is stopped the button shows a closed eye, and starts it again.
+
+### How he knows where the text cursor is
+
+VS Code does not tell extensions where on screen the text cursor is, only on which line and at which character. Milton works it out: he counts the visible rows above the cursor and the columns up to it (a tab jumps to the next tab stop), multiplies them by the line height and character width that follow from your `editor.fontSize` and `editor.lineHeight`, and adds the room taken by the title bar, the tabs and the line-number margin. To know where he himself is inside the window, the mouse only has to cross his panel once; he remembers it between sessions and, until then, assumes he is where he starts out, low in the left sidebar.
+
+Measured in a real VS Code window, the point he works out is within 20 pixels of the real cursor, with the bottom panel open or closed. There are cases where he does less well:
+
+- **Word wrap** (`editor.wordWrap`, on by default in Markdown). Each wrapped line takes more than one row and VS Code does not say how many, so the point ends up too high.
+- **Very long lines** with the editor scrolled to the right: the point stays at the edge of the editor.
+- **Two or more columns of editors.** He assumes they are all the same width and that the editor reaches the right edge of the window; with the secondary sidebar open, the second column is off.
+
+A mouse lying on the desk trembles by a pixel now and then while you type. That does not count as movement: it neither pulls his eye off the text cursor nor keeps him from falling asleep.
+
+### The mouse anywhere on screen
+
+VS Code does not tell any extension where the pointer is: a panel only receives the mouse while it is over it. To follow it across the whole screen, Milton runs a small helper process that reads the pointer position some 30 times a second, and nothing else. It uses what each system already has:
+
+| System | Helper process | Status |
+|---|---|---|
+| Windows | Windows PowerShell | Tested |
+| macOS | `osascript` (JavaScript for Automation) | Written, **not tried on a Mac** |
+| Linux | `python3` with X11 | Written, **not tried on Linux** |
+
+On Linux under Wayland the helper talks to XWayland, which only knows the pointer position while it is over an X11 window. That covers the VS Code window itself unless it was started as a native Wayland client. If the helper cannot start (no `python3`, no X11 display), Milton notes it in his log, says so once and behaves as he does with tracking off.
+
+The helper reports the position in the system's units, which are not the panel's. Milton learns how the two relate when the mouse crosses him once, and uses it again next time if the window is still in the same place and the same size. Until then he uses an estimate that is good enough to turn his eye the right way.
+
+The first time the helper starts, Milton shows a notification that explains it, with a button to stop it.
+
+## Sounds
+
+Milton has four sounds:
+
+| Sound | When it is heard |
+|---|---|
+| Switch-on | when he starts (the first time his panel appears in a VS Code session), on a reboot and when he is switched on |
+| Switch-off | when he is switched off |
+| Eye movement | when he blinks, when his look changes, when his eye opens, and when he dozes off and wakes |
+| Letter | a blip for every letter he writes; spaces are silent |
+
+He has two voices. One is for the switch-on, the switch-off and the letters, and it says one thing at a time: a switch cuts off whatever he was writing. The other is his eye's, which is heard while he writes too. Two gestures in a row (a blink and a frown at once) sound as one, and his eye keeps quiet while a switch sound is playing. Asleep he makes no sound. With several Miltons in sight only one is heard.
+
+**Where they come from.** There are two sets of the same four sounds, and `milton.gameSounds` chooses between them:
+
+- **From the game** (the default). They are cut from recordings of *The Talos Principle* made by the author of this project: the terminal as it is used, the low beep it gives when its eye moves, the high blip that sounds while it prints text, and the terminal as it is left. The recordings also carry the game's music, wind and footsteps. To take those out, only the frequencies that stand out above the background are kept for each sound, the background being measured in the moments before and after it; below 1 kHz, where the music is, the switch-off sound is left with nothing. The letter blip is the average of the fourteen that sound in the recording, which turned out to be identical. They belong to Croteam: see [Credits and rights](../README.md#credits-and-rights).
+- **Synthesised** for this extension, in the manner of a tube monitor: the click of the relay, the thump and hum of the tube charging, the rising whine, a beep; and a short buzz for the eye and a blip for the letters. They are recordings of nothing.
+
+**He writes at the pace of the game.** In the game the terminal blips every 67 ms while it prints. Milton writes at that pace, 15 letters a second, so that each letter has its own. The start-up text goes by much faster and blips at that same pace, with a pause at the end of each line, as it sounds in the game.
+
+**Volume.** `milton.soundVolume` is the overall volume. The eye's beep and the letters' blip are a good deal quieter than a switch, because they are heard all day; `milton.movementVolume` and `milton.typingVolume` turn each up or down: `100` is as they come, `0` silences them and the most is `200`.
+
+**Sounds of your own.** Name the files in the `milton.soundFiles` setting:
+
+```json
+"milton.soundFiles": {
+  "powerOn": "C:\\Users\\you\\Sounds\\on.wav",
+  "powerOff": "C:\\Users\\you\\Sounds\\off.wav",
+  "move": "C:\\Users\\you\\Sounds\\eye.wav",
+  "key": "C:\\Users\\you\\Sounds\\letter.wav"
+}
+```
+
+The files stay on your machine; the extension does not distribute them. `WAV` (16-bit PCM) is the one to use: it works on every system and respects the volume, and for `key` it is required. Other formats depend on each system's player (`MP3` on Windows and macOS, `OGG` on Linux) and are untested.
+
+**Who plays them.** The operating system (PowerShell on Windows, `afplay` on macOS, `paplay`, `pw-play` or `aplay` on Linux), not the panel: VS Code does not let a panel make a sound until it has been clicked, and the start-up would be mute. On Windows, PowerShell takes some three tenths of a second to start, too long for a blip that goes with a letter; so it is started at the beginning and kept open, and each sound after that starts within about 10 ms. There are two such processes, one for each voice, because a Windows program plays one sound at a time and it is the system that mixes what different programs play; that is how the eye's beep is heard over the letters without cutting them off. They close after two minutes without a sound and when Milton is switched off. On macOS and Linux the player is started for each sound, and that is **untested**.
+
+The blips of a sentence are not sent one by one. The panel says at which moment each letter will appear, and from that a single file is made with a blip at each of those moments and played once: the rhythm comes out exact even if the system is slow.
+
+## How often he speaks
+
+There are two kinds of line:
+
+- **Answers to a click.** Click the terminal and he always answers. About four times in ten it is with a line from the game (see the next section).
+- **Unprompted remarks**, about what you are doing. These are spaced out, and how far depends on `milton.chattiness`:
+
+| `milton.chattiness` | Between one unprompted remark and the next, at least |
+|---|---|
+| `quiet` | 10 minutes |
+| `normal` (the default) | 3 minutes |
+| `chatty` | 45 seconds |
+| `mute` | he never speaks on his own |
+
+Besides that, each subject has a wait of its own and does not always get a remark. With `normal`:
+
+| Reason | Comes up again no sooner than | Odds each time |
+|---|---|---|
+| Saving with errors | 5 minutes | 55% |
+| Fixing the errors | 5 minutes | 60% |
+| A task that fails | 5 minutes | 55% |
+| Starting to debug | 10 minutes | 50% |
+| Writing a `TODO`, pasting or deleting a large block | 15 minutes | 60–70% |
+| Coming back after a while away, waking him | 15 minutes | 50–90% |
+| A stray thought, for no reason | 20 minutes | on average, one every half hour |
+
+`quiet` brings those odds down to less than half and `chatty` nearly doubles them. The greeting when he is switched on does not count as an unprompted remark. The **Milton** output channel records every line and its reason, in case you want to know why he said something.
+
+## Lines from the game
+
+Nearly everything Milton says was written for this extension, in imitation of his voice. In addition, when the terminal is clicked, about four times in ten he answers with one of 24 short lines the character really says in *The Talos Principle* (2014), such as "There is only me, and you, and an eternity of doubt."
+
+- They are in [src/quotes.js](../src/quotes.js), apart from the rest.
+- The English is word for word, checked against a log of the game's terminal sessions.
+- The Spanish is **this project's translation**, not the game's official localisation.
+- They belong to Croteam and are quoted with attribution. They do not have its approval yet: before the extension is published it has to be asked for and, if it is not given, they are removed by emptying the two lists in that file.
+- The `milton.gameQuotes` setting switches them off.
+
+## What shows through
+
+Milton's picture glitches now and then: on average, every two minutes. One in twenty of those glitches (5%; on average one every 40 minutes while he is awake) lets something more through: for about two and a half seconds a block of the Archive shows where his eye was.
+
+<p align="center">
+  <img src="images/archive.png" width="440" alt="A block of the Archive on Milton's screen: a few readable words among rows of hexadecimal bytes">
+</p>
+
+- It is a sentence. Some of its words can be read; the others have rotted and appear as the bytes they are stored in, in hexadecimal (UTF-8). Whoever turns those bytes back into letters has the whole sentence.
+- Which words rot changes every time, so with patience a sentence can also be pieced together without decoding anything. On a small screen fewer of them rot, because a byte takes three times the room of a letter.
+- There are twelve sentences, written for this extension, in English and in Spanish. None comes up again until all of them have. They are not listed here, so as not to spoil them: they are in [src/hidden.js](../src/hidden.js).
+- There is one more that is not this project's and always appears as bytes only: a quotation from another Croteam game. Like the lines from the game it belongs to Croteam, and `milton.gameQuotes` takes it away.
+- Nothing shows while Milton is speaking or asleep, nor with `milton.crtEffects` off, nor when VS Code is set to reduce motion. If Milton has something to say, the block goes and he says it.
+- How often is `LEAK_CHANCE` and the timings are in `LEAK`, in `media/milton.js`.

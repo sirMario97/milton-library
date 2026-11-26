@@ -1,36 +1,44 @@
-# Cambios
+# Changelog
 
 ## 0.2.0
 
-- **Parpadeo.** Cada parpadeo dura un 30% más (0,33 s en lugar de 0,23 s) y parpadea mucho menos: 3 o 4 veces por minuto en lugar de 16, también cuando hay movimiento en pantalla. Entre un parpadeo y el siguiente pasan al menos 10 s.
-- **Habla más espaciado.** Entre un comentario espontáneo y el siguiente pasan al menos 3 minutos con `normal` (antes 45 s), 10 minutos con `quiet` (antes 2,5) y 45 s con `chatty` (antes 15). Guardar con errores, arreglarlos o una tarea fallida no se comentan más de una vez cada 5 minutos (antes 2 o 3). Un clic sigue teniendo respuesta siempre.
-- **Mira de verdad al cursor de texto.** Su posición se calculaba como una fracción de la ventana, y con el panel inferior abierto el ojo miraba hasta 400 píxeles más abajo de donde se escribía. Ahora se calcula por fila y columna, con el tamaño de letra del editor, y queda a menos de 20 píxeles. Al escribir una línea nueva al final de la página, el desplazamiento del editor ya no le hace mirar al centro.
-- **Ojo siempre de caracteres.** En paneles pequeños el ojo dejaba de dibujarse con caracteres y pasaba a líneas. Ahora es de caracteres a cualquier tamaño.
-- **Seguimiento del ratón en toda la pantalla activado por defecto**, con procesos auxiliares para Windows, macOS y Linux (los dos últimos, sin probar). El botón del ojo lo detiene.
-- **Atención repartida.** Con el seguimiento activado, Milton sigue lo que ocurre el 80% del tiempo y mira por su cuenta el 20%; desactivado, al revés, y solo atiende a lo que pasa dentro de la ventana.
-- **Más cosas que le llaman la atención.** Tareas y compilaciones, terminal, depuración, archivos creados o borrados, cambios de pestaña, desplazamiento del editor.
-- **Sueño por ciclos.** Se duerme tras 5 minutos sin actividad, duerme 5 minutos, se despierta solo y vuelve a dormirse si nada cambia. Nuevo ajuste `milton.sleepForMinutes`.
-- **Encendido y apagado.** La luz azul de la carcasa apaga el terminal; un clic lo enciende. También hay comando y botón en la cabecera. Apagado, no habla ni ejecuta procesos.
-- **Sonidos.** Cuatro: el encendido, el apagado, un pitido grave cuando su ojo parpadea o cambia de gesto y un pitido agudo por cada letra que escribe. Vienen en dos juegos: recortados y limpiados de grabaciones del juego (por defecto) y sintetizados para la extensión (`milton.gameSounds`). El ojo se oye también mientras escribe. Ajustes de volumen general (por defecto `18`), del ojo y de las letras, y de archivos propios (`milton.sound`, `milton.soundVolume`, `milton.movementVolume`, `milton.typingVolume`, `milton.soundFiles`).
-- **Escribe al ritmo del juego:** 15 letras por segundo en lugar de 30, que es la cadencia de los pitidos del terminal, para que cada letra tenga el suyo.
-- En Windows los sonidos ya no llegan con retraso: los procesos que los reproducen (uno para su voz y otro para su ojo) se quedan abiertos mientras hacen falta, y cada sonido empieza en unos 10 ms en lugar de 300.
-- **Frases del juego.** Al hacer clic, Milton responde a veces con una de 24 frases breves citadas de *The Talos Principle*. Ajuste `milton.gameQuotes`.
-- **Carcasas.** El terminal viene también en azul oscuro, dorado y negro, además del beis del juego. Ajuste `milton.caseColor`.
-- **Lo que se cuela.** Uno de cada veinte fallos de imagen (de media, uno cada 40 minutos) deja ver un par de segundos un bloque del Archivo donde estaba el ojo: una frase con parte de las palabras legibles y el resto en hexadecimal. Doce frases propias, en los dos idiomas, y una cita oculta de otro juego de Croteam, entera en bytes, que `milton.gameQuotes` quita.
-- Corregido: con el zoom o la escala de pantalla distintos de lo supuesto, un barrido rápido del ratón impedía calibrar el seguimiento en toda la pantalla.
-- **Cambiar el tamaño del panel ya no lo descompone.** Antes se redibujaba entero en cada píxel del arrastre: el teclado aparecía y desaparecía, el monitor encogía 12 píxeles y volvía a crecer, y todos los caracteres del ojo cambiaban a la vez. Ahora, mientras arrastras, la imagen que ya tiene solo se estira, sin retraso, y se redibuja una vez cuando el tamaño se queda quieto. Además, al crecer el panel el monitor ya nunca encoge.
-- **Arrastrar la esquina del panel ya no lo hace parpadear.** Al cambiar ancho y alto a la vez, VS Code le da al panel, en cada movimiento del ratón, primero la altura de antes del arrastre y enseguida la nueva; Milton saltaba entre su tamaño grande y una miniatura. Ahora reconoce ese vaivén y, mientras dura, usa solo el espacio que está en todos los fotogramas: no crece hasta que sueltas la esquina (unos 0,6 s después) y, si reduces, encoge con el panel.
-- Corregido: el temblor de un píxel de un ratón en reposo contaba como movimiento; le apartaba la mirada del cursor de texto y no le dejaba dormirse.
-- Corregido: un guardado automático en mitad de la escritura le hacía mirar a la pestaña.
-- El canal de salida **Milton** registra ahora lo que dice y por qué.
-- **Créditos y derechos.** El README, el nuevo `NOTICE.md` y la descripción de la extensión dicen que *The Talos Principle*, Milton y las frases citadas son de Croteam, y que el autor de la extensión no posee derechos sobre ellos. Lo mismo para los sonidos sacados del juego.
+### Added
+
+- **Whole-screen mouse tracking, on by default**, with helper processes for Windows, macOS and Linux (the last two untested). The eye button stops it.
+- **Divided attention.** With tracking on, Milton follows what is going on 80% of the time and looks around on his own for 20%; with it off, the other way round, and he only notices what happens inside the window.
+- **More things that catch his eye.** Tasks and builds, the terminal, debugging, files created or deleted, tab changes, scrolling in the editor.
+- **Sleep in cycles.** He dozes off after 5 minutes without activity, sleeps for 5 minutes, wakes by himself and dozes off again if nothing has changed. New setting `milton.sleepForMinutes`.
+- **Switching on and off.** The blue light on the case switches the terminal off; a click switches it on. There is also a command and a button in the header. Switched off, he neither speaks nor runs any process.
+- **Sounds.** Four of them: the switch-on, the switch-off, a low beep when his eye blinks or changes its look, and a high blip for every letter he writes. They come in two sets: cut and cleaned from recordings of the game (the default) and synthesised for the extension (`milton.gameSounds`). His eye is heard while he writes too. Settings for the overall volume (`18` by default), the eye's and the letters', and for files of your own (`milton.sound`, `milton.soundVolume`, `milton.movementVolume`, `milton.typingVolume`, `milton.soundFiles`).
+- **Lines from the game.** When clicked, Milton sometimes answers with one of 24 short lines quoted from *The Talos Principle*. Setting `milton.gameQuotes`.
+- **Cases.** The terminal also comes in dark blue, gold and black, besides the beige of the game. Setting `milton.caseColor`.
+- **What shows through.** One glitch in twenty (on average one every 40 minutes) lets a block of the Archive show for a couple of seconds where his eye was: a sentence with some of its words readable and the rest in hexadecimal. Twelve sentences of the extension's own, in both languages, and one hidden quotation from another Croteam game, all in bytes, which `milton.gameQuotes` takes away.
+- The **Milton** output channel now records what he says and why.
+- **Credits and rights.** The README, the new `NOTICE.md` and the extension's description say that *The Talos Principle*, Milton and the quoted lines are Croteam's, and that the author of the extension holds no rights to them. The same goes for the sounds taken from the game.
+
+### Changed
+
+- **Blinking.** Each blink lasts 30% longer (0.33 s instead of 0.23 s) and he blinks far less: 3 or 4 times a minute instead of 16, also when things are moving on screen. At least 10 s pass between one blink and the next.
+- **He speaks less often.** Between one unprompted remark and the next at least 3 minutes pass with `normal` (it was 45 s), 10 minutes with `quiet` (it was 2.5) and 45 s with `chatty` (it was 15). Saving with errors, fixing them or a failed task are not remarked on more than once every 5 minutes (it was 2 or 3). A click is still always answered.
+- **The eye is always made of characters.** In small panels it used to stop being drawn with characters and turn into lines. Now it is characters at any size, in the extension's icon too.
+- **He writes at the pace of the game:** 15 letters a second instead of 30, which is the rhythm of the terminal's blips, so that each letter has its own.
+- **Resizing the panel no longer takes him apart.** He used to be drawn afresh for every pixel of the drag: the keyboard came and went, the monitor shrank by 12 pixels and grew back, and every character of the eye changed at once. Now, while you drag, the picture he already has is only stretched, without delay, and he is drawn afresh once when the size holds still. And as the panel grows the monitor never shrinks.
+- On Windows the sounds no longer arrive late: the processes that play them (one for his voice and one for his eye) stay open while they are needed, and each sound starts within about 10 ms instead of 300.
+
+### Fixed
+
+- **He really looks at the text cursor.** Its position used to be worked out as a fraction of the window, and with the bottom panel open the eye looked up to 400 pixels below where the typing was. It is now worked out by row and column, with the editor's font size, and is within 20 pixels. Typing a new line at the bottom of the page no longer makes him look at the centre when the editor scrolls.
+- **Dragging the corner of the panel no longer makes him flicker.** When width and height change together, VS Code gives the panel, for every move of the mouse, first the height from before the drag and then the new one; Milton jumped between his large size and a miniature. He now recognises that to-and-fro and, while it lasts, uses only the room that is there in every frame: he does not grow until the corner is let go (about 0.6 s later) and, when the panel is made smaller, shrinks with it.
+- With a zoom or display scale other than the assumed one, a quick sweep of the mouse kept whole-screen tracking from calibrating.
+- The one-pixel tremble of a mouse at rest counted as movement; it pulled his eye off the text cursor and kept him from falling asleep.
+- An autosave in the middle of typing made him look at the tab.
 
 ## 0.1.0
 
-Primera versión.
+First version.
 
-- Terminal en pixel art en el Explorador, con ojo en estilo ASCII, humano o de serpiente.
-- El ojo parpadea, cambia de expresión, se duerme y sigue el ratón sobre el panel, el cursor de texto en el editor y, en Windows y de forma opcional, el ratón en toda la pantalla.
-- Comentarios en pantalla, en inglés y español, sobre guardados con errores, arreglos, `TODO`, tareas, depuración, pegados y borrados grandes, horas y ausencias.
-- Cuatro colores de pantalla y ajustes de frecuencia, subtítulo y efectos.
-- El panel se abre solo la primera vez; después, el botón **Milton** de la barra de estado lo trae a la vista.
+- A pixel-art terminal in the Explorer, with an eye in ASCII, human or serpent style.
+- The eye blinks, changes expression, falls asleep and follows the mouse over the panel, the text cursor in the editor and, on Windows and as an option, the mouse anywhere on screen.
+- Remarks on screen, in English and Spanish, about saves with errors, fixes, `TODO`s, tasks, debugging, large pastes and deletions, the hour and absences.
+- Four screen colours, and settings for how often he speaks, the caption and the effects.
+- The panel opens by itself the first time; after that, the **Milton** button in the status bar brings it into view.
