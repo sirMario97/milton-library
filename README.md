@@ -21,7 +21,7 @@ It is a fan project inspired by the **Milton Library Assistant** from *The Talos
 - **He speaks.** He writes his remarks on the screen, a letter at a time, with a blip for each letter: when you save a file with errors, when you finally fix them, when you write a `TODO`, when a task fails, when you start debugging, when you are still there in the small hours. In English or Spanish, and not too often: at least three minutes pass between one unprompted remark and the next.
 - **He remembers.** He keeps count of your sessions, your `TODO`s and the times you saved with errors, and says so (`Checking user.prof...`).
 - **He answers.** Click the terminal and he says something; sometimes it is a line from the game. Click his eye if you want to annoy him.
-- **He certifies you.** Everybody starts as a `guest`. After a few days of use he offers his certification: questions put on his screen and answered there, by picking a line. It makes a `candidate` of a guest and, days later, an `admin` of a candidate. He addresses you by your rank, and each rank has its own colour of case.
+- **He certifies you.** Everybody starts as a `guest`. A few days later he offers his certification: questions put on his screen and answered there, by picking a line. It makes a `candidate` of a guest and, days later, an `admin` of a candidate. He addresses you by your rank, and each rank has its own colour of case.
 - **His Archive is old.** Now and then the picture glitches. Very rarely, one of those glitches lets a block of the Archive show for a couple of seconds where his eye was: some of its words can be read, and the rest appear as the bytes they are stored in.
 - **He switches on and off, with a sound.** Click the blue light on the case to switch him off: the picture collapses into a line and the screen goes dark. A click anywhere on the terminal switches him back on.
 
@@ -58,7 +58,7 @@ The panel can be dragged to the secondary sidebar or to the bottom panel. If som
 - **Milton: Reboot Terminal** (`milton.reboot`)
 - **Milton: Open in Editor Area** (`milton.openPanel`)
 - **Milton: Toggle Whole-Screen Mouse Tracking** (`milton.toggleGlobalTracking`); also the eye button in the panel's header
-- **Milton: Apply for Certification** (`milton.certify`): the next part of it, or how many days of use are still to go
+- **Milton: Apply for Certification** (`milton.certify`): the next part of it, or how many days are still to go
 - **Milton: Change Case Colour** (`milton.pickCase`): a list that shows which colours your rank has
 - **Milton: Show user.prof** (`milton.profile`): he says what he has on file about you
 - **Milton: Enter Founder Key** (`milton.founderKey`)

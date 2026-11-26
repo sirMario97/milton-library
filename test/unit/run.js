@@ -37,7 +37,7 @@ const { Brain, EVENTS, CHATTINESS } = require(path.join(root, 'src', 'brain.js')
 const { MiltonController } = require(path.join(root, 'src', 'controller.js'));
 const { PointerTracker, helperCommand, windowsScript, macScript, linuxScript } = require(path.join(root, 'src', 'pointer.js'));
 const { QUOTES } = require(path.join(root, 'src', 'quotes.js'));
-const { HIDDEN, SEALED, fragments } = require(path.join(root, 'src', 'hidden.js'));
+const { HIDDEN, SEALED, GIFT, fragments } = require(path.join(root, 'src', 'hidden.js'));
 const { Standing, RANKS, CASE_RANK, PACE, FOUNDER_KEYS, KEY: STANDING_KEY, fingerprint } = require(path.join(root, 'src', 'standing.js'));
 const { Certification, QUESTIONS, TEXT, ASKED } = require(path.join(root, 'src', 'certification.js'));
 const { SoundPlayer, scaleWav, wavInfo, wavSamples, renderTyping, playCommands, helperScript, BUILT_IN, SETS, MIX, CHANNEL } = require(path.join(root, 'src', 'sound.js'));
@@ -188,13 +188,17 @@ test('hidden: what the Archive lets slip is short, drawable, ours, and the same 
       assert.ok(!QUOTES[lang].includes(line) && !SEALED.includes(line), 'quotations are kept apart: ' + line);
     }
   }
-  // the one that is not ours is shown as bytes only, and goes when the game's lines go
-  for (const line of SEALED) assert.ok(/^[\x20-\x7e]+$/.test(line) && line.length <= 30, line);
+  // two are shown as bytes only: a present, and one that is not ours and goes when the game's lines go
+  for (const line of SEALED.concat(GIFT)) assert.ok(/^[\x20-\x7e]+$/.test(line) && line.length <= 30, line);
   const all = fragments('es', true);
-  assert.deepStrictEqual(all.map((f) => f.text), HIDDEN.es.concat(SEALED));
-  assert.deepStrictEqual(all.filter((f) => f.sealed).map((f) => f.text), SEALED);
-  assert.deepStrictEqual(fragments('es', false).map((f) => f.text), HIDDEN.es);
-  assert.ok(fragments('es', false).every((f) => !f.sealed));
+  assert.deepStrictEqual(all.map((f) => f.text), HIDDEN.es.concat(GIFT, SEALED));
+  assert.deepStrictEqual(all.filter((f) => f.sealed).map((f) => f.text), GIFT.concat(SEALED));
+  assert.deepStrictEqual(fragments('es', false).map((f) => f.text), HIDDEN.es.concat(GIFT));
+  // the present is a founder's key that really is one
+  const given = /MLA(-[A-Z0-9]{4}){3}/.exec(GIFT[0]);
+  assert.ok(given && FOUNDER_KEYS.includes(fingerprint(given[0])), 'the key given away must be among the founder keys');
+  const lucky = new Standing(memory());
+  assert.ok(lucky.redeem(given[0]) && lucky.rank === 'founder');
   assert.strictEqual(fragments('tlh', false)[0].text, HIDDEN.en[0], 'an unknown language gets the English ones');
 });
 
@@ -206,7 +210,7 @@ test('controller: the colour of the case and the hidden sentences reach the scre
   view.fromPage({ type: 'ready' });
   const first = view.posted[0].config;
   assert.strictEqual(first.caseColor, 'classic', 'the beige of the game unless asked otherwise');
-  assert.deepStrictEqual(first.fragments.map((f) => f.text), HIDDEN.en.concat(SEALED));
+  assert.deepStrictEqual(first.fragments.map((f) => f.text), HIDDEN.en.concat(GIFT, SEALED));
 
   const latest = () => view.posted.filter((m) => m.type === 'config').pop().config;
   // a colour belongs to a rank: a guest who asks for gold keeps the beige, and is told why, once
@@ -221,9 +225,9 @@ test('controller: the colour of the case and the hidden sentences reach the scre
   await config.update('testRank', 'admin');
   assert.strictEqual(latest().caseColor, 'gold');
   await config.update('language', 'es');
-  assert.deepStrictEqual(latest().fragments.map((f) => f.text), HIDDEN.es.concat(SEALED));
+  assert.deepStrictEqual(latest().fragments.map((f) => f.text), HIDDEN.es.concat(GIFT, SEALED));
   await config.update('gameQuotes', false);
-  assert.deepStrictEqual(latest().fragments.map((f) => f.text), HIDDEN.es, 'no line of Croteam is left');
+  assert.deepStrictEqual(latest().fragments.map((f) => f.text), HIDDEN.es.concat(GIFT), 'no line of Croteam is left');
 
   await config.update('caseColor', undefined);
   await config.update('language', undefined);
@@ -232,7 +236,7 @@ test('controller: the colour of the case and the hidden sentences reach the scre
   controller.dispose();
 });
 
-test('standing: guest, candidate, admin, days of use apart; each rank has its case; a key makes a founder', () => {
+test('standing: guest, candidate, admin, days on the calendar apart; each rank has its case; a key makes a founder', () => {
   const mem = memory();
   let now = new Date(2026, 10, 25, 10).getTime();
   const day = 24 * 3600 * 1000;
@@ -248,9 +252,19 @@ test('standing: guest, candidate, admin, days of use apart; each rank has its ca
   assert.deepStrictEqual(Object.values(CASE_RANK), RANKS, 'one case for each rank, in order');
 
   assert.deepStrictEqual([st.rank, st.next, st.open, st.daysLeft], ['guest', 'first', false, PACE.guest]);
-  assert.ok(st.visit() && !st.visit(), 'a day of use counts once');
+  assert.ok(st.visit() && !st.visit(), 'however often he is started, a day is a day');
+  for (let i = 0; i < 20; i++) st.visit();
+  assert.strictEqual(st.daysLeft, PACE.guest, 'opening and closing VS Code does not bring it nearer');
   days(PACE.guest - 1);
-  assert.ok(st.open, 'the first part opens after ' + PACE.guest + ' days of use');
+  assert.deepStrictEqual([st.open, st.daysLeft], [false, 1]);
+  days(1);
+  assert.ok(st.open, 'the first part opens ' + PACE.guest + ' days after the first');
+  // days he was not used count too: they are days on the calendar
+  const away = new Standing(memory(), { now: () => now });
+  away.visit();
+  now += 30 * day;
+  assert.deepStrictEqual([away.open, away.elapsed], [true, 30]);
+  now -= 30 * day;
   assert.deepStrictEqual(cases(), ['classic']);
   assert.strictEqual(st.caseFor('gold'), 'classic');
 
@@ -292,6 +306,12 @@ test('standing: guest, candidate, admin, days of use apart; each rank has its ca
   // ... and so can the days be skipped
   const impatient = new Standing(memory(), { noWait: () => true });
   assert.deepStrictEqual([impatient.open, impatient.daysLeft, new Standing(memory()).open], [true, 0, false]);
+  // a count kept by an earlier version, in days of use, starts again from the day it is read
+  const earlier = memory();
+  earlier.update(STANDING_KEY, { rank: 'candidate', days: 4, lastDay: '2026-11-25' });
+  const moved = new Standing(earlier, { now: () => now });
+  moved.visit();
+  assert.deepStrictEqual([moved.rank, moved.daysLeft, 'days' in moved.state], ['candidate', PACE.candidate, false]);
 
   st.reset();
   assert.deepStrictEqual([st.rank, st.next, new Standing(mem).rank], ['guest', 'first', 'guest']);
@@ -350,10 +370,13 @@ test('certification: asked twice, days apart; refused the first time, granted th
   st.visit();
   assert.strictEqual(cert.offer(), false);
   assert.strictEqual(cert.start(), false);
-  assert.ok(/after 2 more days of use/.test(last(said).text), last(said).text);
+  assert.ok(/opens in 3 days\./.test(last(said).text), last(said).text);
+  days(2);
+  assert.strictEqual(cert.start(), false);
+  assert.ok(/opens in 1 day\./.test(last(said).text), last(said).text);
 
   // its time has come: he offers, and takes "later" for an answer until tomorrow
-  days(2);
+  days(1);
   assert.strictEqual(cert.offer(), true);
   assert.deepStrictEqual([last(asked).id, last(asked).options], ['offer', ['Yes', 'Later']]);
   assert.ok(cert.active, 'waiting for an answer');
@@ -383,7 +406,7 @@ test('certification: asked twice, days apart; refused the first time, granted th
 
   // part two waits for its days, then asks about the same five things from the other side
   assert.strictEqual(cert.start(), false);
-  assert.ok(/Part two opens after 5 more days/.test(last(said).text));
+  assert.ok(/Part two opens in 5 days\./.test(last(said).text));
   days(PACE.candidate);
   assert.strictEqual(cert.start(), true);
   assert.ok(/^Certification, part two\./.test(last(asked).text));
@@ -424,7 +447,7 @@ test('controller: the certification is asked and answered on his screen, with it
   const context = makeContext();
   const today = new Date();
   const lastDay = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-  await context.globalState.update(STANDING_KEY, { rank: 'guest', days: PACE.guest, lastDay });
+  await context.globalState.update(STANDING_KEY, { rank: 'guest', since: '2026-01-01', lastDay });
   const controller = new MiltonController(context);
   controller.brain.random = () => 0;
   controller.certification.random = () => 0;
@@ -489,9 +512,9 @@ test('controller: the certification is asked and answered on his screen, with it
 
   // what he has on file, in his words; and the command, when its time has not come
   await vscode.commands.executeCommand('milton.profile');
-  assert.ok(/^user\.prof\. Status: candidate\. Sessions: 1\..*Certification: in 5 days of use\.$/.test(controller.lastSaid.text), controller.lastSaid.text);
+  assert.ok(/^user\.prof\. Status: candidate\. Sessions: 1\..*Certification: in 5 days\.$/.test(controller.lastSaid.text), controller.lastSaid.text);
   await vscode.commands.executeCommand('milton.certify');
-  assert.ok(/Part two opens after 5 more days/.test(controller.lastSaid.text));
+  assert.ok(/Part two opens in 5 days\./.test(controller.lastSaid.text));
 
   // a founder's key opens everything; a wrong one nothing
   vscode.__input = () => 'MLA-0000-0000-0000';
@@ -514,7 +537,7 @@ test('controller: the certification is asked and answered on his screen, with it
   assert.deepStrictEqual([controller.standing.rank, controller.lastSaid.text, latest().caseColor], ['guest', 'user.prof erased. Hello, guest.', 'classic']);
 
   // switched off in the middle of a question, the lines come down and nothing is left pending
-  controller.standing.state.days = PACE.guest;
+  controller.standing.state.since = '2026-01-01';
   await vscode.commands.executeCommand('milton.certify');
   assert.ok(controller.certification.active);
   view.posted.length = 0;
@@ -525,7 +548,7 @@ test('controller: the certification is asked and answered on his screen, with it
   context.extensionMode = vscode.ExtensionMode.Production;
   await config.update('testRank', 'founder');
   await config.update('testNoWait', true);
-  controller.standing.state.days = 0;
+  controller.standing.state.since = controller.standing.today();
   assert.deepStrictEqual([controller.standing.rank, controller.standing.open], ['guest', false]);
   context.extensionMode = vscode.ExtensionMode.Test;
   assert.deepStrictEqual([controller.standing.rank, controller.standing.open], ['founder', true]);

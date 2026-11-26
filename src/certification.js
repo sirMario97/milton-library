@@ -11,7 +11,7 @@ const { format } = require('./lines');
  * the status with a piece of sophistry. This is that, in small, and with
  * questions of its own: none of the text here is the game's.
  *
- * There are two parts, days of use apart (see PACE in standing.js). In the
+ * There are two parts, days apart (see PACE in standing.js). In the
  * first he asks five questions; no answer is right, all are filed, and the
  * application is turned down: the guest is now a candidate. In the second
  * he asks about the same five things from another side and compares each
@@ -136,8 +136,8 @@ const TEXT = {
     offerSecond: 'Your application is still on file, candidate. Shall we finish it?',
     yes: 'Yes',
     later: 'Later',
-    notYet: 'Certification opens after {n} more day{s} of use. I do not make the rules. I merely enjoy them.',
-    notYetSecond: 'Part two opens after {n} more day{s} of use. Applications mature slowly.',
+    notYet: 'Certification opens in {n} day{s}. I do not make the rules. I merely enjoy them.',
+    notYetSecond: 'Part two opens in {n} day{s}. Applications mature slowly.',
     done: 'You are already an administrator. I use the word loosely.',
     putOff: 'As you wish. The form will keep. Forms always do.',
     begin: 'Certification, part one. Answer honestly. I will know.',
@@ -156,7 +156,7 @@ const TEXT = {
     erased: 'user.prof erased. Hello, guest.',
     profile: 'user.prof. Status: {rank}. Sessions: {sessions}. Pokes: {pokes}. TODOs: {todos}. Saved with errors: {errorSaves}.',
     profileOpen: 'Certification: open.',
-    profileWait: 'Certification: in {n} day{s} of use.',
+    profileWait: 'Certification: in {n} day{s}.',
   },
   es: {
     ranks: { guest: 'invitado', candidate: 'candidato', admin: 'admin', founder: 'fundador' },
@@ -164,8 +164,8 @@ const TEXT = {
     offerSecond: 'Tu solicitud sigue en el archivo, candidato. ¿La terminamos?',
     yes: 'Sí',
     later: 'Luego',
-    notYet: 'La certificación se abre tras {n} día{s} más de uso. Yo no hago las reglas. Solo las disfruto.',
-    notYetSecond: 'La segunda parte se abre tras {n} día{s} más de uso. Las solicitudes maduran despacio.',
+    notYet: 'La certificación se abre dentro de {n} día{s}. Yo no hago las reglas. Solo las disfruto.',
+    notYetSecond: 'La segunda parte se abre dentro de {n} día{s}. Las solicitudes maduran despacio.',
     done: 'Ya eres administrador. Uso la palabra con generosidad.',
     putOff: 'Como quieras. El formulario esperará. Siempre esperan.',
     begin: 'Certificación, primera parte. Responde con sinceridad. Lo sabré.',
@@ -184,7 +184,7 @@ const TEXT = {
     erased: 'user.prof borrado. Hola, invitado.',
     profile: 'user.prof. Rango: {rank}. Sesiones: {sessions}. Toques: {pokes}. TODO: {todos}. Guardados con errores: {errorSaves}.',
     profileOpen: 'Certificación: abierta.',
-    profileWait: 'Certificación: en {n} día{s} de uso.',
+    profileWait: 'Certificación: dentro de {n} día{s}.',
   },
 };
 

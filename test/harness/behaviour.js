@@ -600,7 +600,7 @@
         sealedSeen: order.filter((text) => text === H.SEALED[0]).length,
       };
       check('every hidden sentence fits a sidebar screen, in both languages, and its bytes decode back to it', !wrong && tried >= 1000, wrong || tried + ' layouts on ' + cols + ' x ' + rows);
-      check('part of it can be read and part must be decoded; the one from Serious Sam is all bytes', !wrong && rotMin > 0.15 && rotMax < 1, rotMin.toFixed(2) + ' to ' + rotMax.toFixed(2) + ' of the letters');
+      check('part of it can be read and part must be decoded; the two sealed ones are all bytes', !wrong && rotMin > 0.15 && rotMax < 1, rotMin.toFixed(2) + ' to ' + rotMax.toFixed(2) + ' of the letters');
       check('a screen too small for one shows none', tooSmall === null);
       check('the picture tears, the block stands still in place of his eye, the picture tears, and he is back', shown && tornFirst && up && held && tornLast && gone, [shown, tornFirst, up, held, tornLast, gone].join(' '));
       check('what he has to say comes first, and nothing shows while he speaks, sleeps or has effects off', cutShort && !whileSpeaking && !whileAsleep && !withoutEffects && !nothingToShow, [cutShort, whileSpeaking, whileAsleep, withoutEffects, nothingToShow].join(' '));

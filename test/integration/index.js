@@ -448,7 +448,7 @@ async function run() {
     if (!devtools.port) return 'skipped: needs --remote-debugging-port and MILTON_CDP_PORT';
     const tools = await devtools.connect();
     const config = vscode.workspace.getConfiguration('milton');
-    const { HIDDEN, SEALED } = require('../../src/hidden');
+    const { fragments } = require('../../src/hidden');
     try {
       // the lit top edge of the case, read off the canvas
       const painted = (rgb) => async () => {
@@ -477,7 +477,7 @@ async function run() {
       const back = await waitFor('the case to be beige again', painted([238, 231, 210]), 5000);
 
       // the sentences came with the settings, the one that is not ours among them
-      assert.deepStrictEqual(back.fragments, HIDDEN.en.concat(SEALED));
+      assert.deepStrictEqual(back.fragments, fragments('en', true).map((f) => f.text));
       await waitFor('him to finish what he was saying', async () => !(await tools.look()).speaking, 40000);
       const sealed = back.fragments.length - 1;
       const decoded = [];
@@ -505,7 +505,7 @@ async function run() {
         flush();
         assert.strictEqual(parts.join(' '), back.fragments[which]);
         const allBytes = [].concat(...up.lines).every(([, hex]) => hex);
-        assert.strictEqual(allBytes, which === sealed, 'only the one from Serious Sam is all bytes');
+        assert.strictEqual(allBytes, which === sealed, 'the one from Serious Sam is all bytes, an ordinary one is not');
         decoded.push(up.lines.map((line) => line.map(([s]) => s).join(' ')).join(' / '));
         await waitFor('his eye to be back', async () => !(await tools.look()).leaking, 6000);
         await sleep(600);
@@ -529,7 +529,7 @@ async function run() {
       await waitFor('him to finish what he was saying', async () => !(await tools.look()).speaking, 40000);
       await quiet();
       const before = Object.assign({}, sounds.counts);
-      standing.state.days = 99; // its time has come
+      standing.state.since = '2026-01-01'; // its time has come
       assert.strictEqual(cert.start(), true);
       const first = cert.pending;
       const up = await waitFor('the answers to go up', async () => {

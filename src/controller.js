@@ -15,6 +15,7 @@ const { renderHtml } = require('./html');
 const { t, uiLanguage } = require('./i18n');
 
 const VIEW_ID = 'milton.terminal';
+const DAY_CHECK_MS = 20 * 60 * 1000; // how often to look whether the date has changed
 const POINTER_GRACE_MS = 20000; // keep the helper alive this long after the last Milton is hidden
 
 /**
@@ -60,6 +61,9 @@ class MiltonController {
     });
     if (context.globalState.setKeysForSync) context.globalState.setKeysForSync([STANDING_KEY]);
     this.standing.visit();
+    // VS Code may stay open for days: look now and then whether a new one has begun
+    this.dayTimer = setInterval(() => this.dayCheck(), DAY_CHECK_MS);
+    if (this.dayTimer.unref) this.dayTimer.unref();
 
     this.brain = new Brain({
       memory: context.globalState,
@@ -132,6 +136,7 @@ class MiltonController {
 
   dispose() {
     if (this.pointerStopTimer) clearTimeout(this.pointerStopTimer);
+    clearInterval(this.dayTimer);
     this.pointer.dispose();
     this.sounds.dispose();
     this.certification.dispose();
@@ -210,6 +215,24 @@ class MiltonController {
     const c = this.certification;
     this.speak({ event: 'locked', text: format(c.text().locked, { need: c.rankName(CASE_RANK[wanted]), rank: c.rankName() }), mood: 'stern' });
     return true;
+  }
+
+  /** With nothing else going on: a case he has to refuse, or the certification if its time has come. */
+  offerWhatIsDue() {
+    if (!this.watching() || this.certification.active) return;
+    this.standing.visit();
+    if (!this.checkCase(this.settings().caseColor)) this.certification.offer();
+  }
+
+  /**
+   * Called now and then. A day on which he is on screen in a window that is
+   * being used is a day he was in use, even if VS Code was never closed; and
+   * it may be the day a part of the certification opens.
+   */
+  dayCheck() {
+    const state = vscode.window.state;
+    if (!this.watching() || (state && state.focused === false)) return;
+    if (this.standing.visit()) this.offerWhatIsDue();
   }
 
   /** His rank has changed: what it unlocks may be showing already. */
@@ -554,11 +577,8 @@ class MiltonController {
           this.pendingSpeak = null;
           setTimeout(action, 4500);
         } else {
-          // left to himself: a case he had to refuse, or the certification if its time has come
-          const timer = setTimeout(() => {
-            if (!this.watching() || this.certification.active) return;
-            if (!this.checkCase(this.settings().caseColor)) this.certification.offer();
-          }, 9000);
+          // left to himself, once the greeting is out of the way
+          const timer = setTimeout(() => this.offerWhatIsDue(), 9000);
           if (timer.unref) timer.unref();
         }
         this.announceTracking();

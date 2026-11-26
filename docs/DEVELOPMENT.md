@@ -117,11 +117,11 @@ Every file is at full level. How loud each is next to the others is decided in `
 
 ## Ranks while developing
 
-To see what a rank looks like without earning it, add `"milton.testRank": "admin"` (or `candidate`, `founder`) to the settings of the Extension Development Host. To take the certification without waiting for the days of use, add `"milton.testNoWait": true` and run **Milton: Apply for Certification**. VS Code marks both as unknown, because they are not declared; they are read all the same, and only there: an installed extension ignores them. The days of use each part waits for are `PACE`, in `src/standing.js`.
+To see what a rank looks like without earning it, add `"milton.testRank": "admin"` (or `candidate`, `founder`) to the settings of the Extension Development Host. To take the certification without waiting for its days, add `"milton.testNoWait": true` and run **Milton: Apply for Certification**. VS Code marks both as unknown, because they are not declared; they are read all the same, and only there: an installed extension ignores them. The days each part waits for are `PACE`, in `src/standing.js`.
 
 ### Founder keys
 
-`src/standing.js` holds the SHA-256 of each key in `FOUNDER_KEYS`, never the key. To make one, with Node or VS Code's runtime:
+`src/standing.js` holds the SHA-256 of each key in `FOUNDER_KEYS`, not the key. One key is given away on purpose: it is `GIFT` in `src/hidden.js`, a block that shows through a glitch as bytes only, for whoever decodes it. A unit test checks that the key in it is still among the fingerprints; change one and the other must follow. The block may be 30 characters at most, which is what a sidebar screen holds as bytes. To make one, with Node or VS Code's runtime:
 
 ```bash
 node -e "const c=require('crypto');const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const p=()=>Array.from(c.randomBytes(4),b=>a[b%32]).join('');const k=['MLA',p(),p(),p()].join('-');console.log(k,c.createHash('sha256').update(k).digest('hex'))"

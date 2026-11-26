@@ -61,15 +61,27 @@ const HIDDEN = {
  */
 const SEALED = ['ARE YOU SERIOUS?'];
 
+/*
+ * And one that is a present. It is shown as bytes only, like the one above,
+ * and whoever takes the trouble to decode it has a founder's key: typed into
+ * "Milton: Enter Founder Key" it gives the rank that has every case (see
+ * standing.js, which must know the key's fingerprint; a test checks that it
+ * does). It is no quotation, so it shows whatever milton.gameQuotes says.
+ *
+ * 30 bytes is the most a sidebar screen holds: 6 rows of 5.
+ */
+const GIFT = ['FOUNDER KEY MLA-2P75-94Y8-4QN9'];
+
 /**
  * The blocks that may show through, for a language.
  * @param {string} language
- * @param {boolean} withQuotes also the ones quoted from Croteam's games
+ * @param {boolean} withQuotes also the one quoted from another of Croteam's games
  * @returns {{text: string, sealed?: boolean}[]}
  */
 function fragments(language, withQuotes) {
-  const own = (HIDDEN[language] || HIDDEN.en).map((text) => ({ text }));
-  return withQuotes ? own.concat(SEALED.map((text) => ({ text, sealed: true }))) : own;
+  const sealed = (text) => ({ text, sealed: true });
+  const own = (HIDDEN[language] || HIDDEN.en).map((text) => ({ text })).concat(GIFT.map(sealed));
+  return withQuotes ? own.concat(SEALED.map(sealed)) : own;
 }
 
-module.exports = { HIDDEN, SEALED, fragments };
+module.exports = { HIDDEN, SEALED, GIFT, fragments };

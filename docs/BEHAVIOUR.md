@@ -57,13 +57,13 @@ In the game the terminal offers an administrator account "pending certification"
 | Rank | How it is reached | Its case |
 |---|---|---|
 | `guest` | everybody starts here | beige |
-| `candidate` | the first part of the certification, open after 3 days of use | dark blue |
-| `admin` | the second part, open after 5 more days of use | gold |
+| `candidate` | the first part of the certification, which opens 3 days after his first day with you | dark blue |
+| `admin` | the second part, which opens 5 days after the first | gold |
 | `founder` | not certified: given, with a key | black |
 
-A day of use is a day on which Milton was started, not a day on the calendar. A rank may choose its own case and those of the ranks below it; asked for one it does not have, Milton keeps the beige case and says why. He addresses you by your rank, and his start-up text shows it (`admin@local`).
+The days are days on the calendar: opening and closing VS Code any number of times in a day brings nothing nearer, and neither does leaving it open. A rank may choose its own case and those of the ranks below it; asked for one it does not have, Milton keeps the beige case and says why. He addresses you by your rank, and his start-up text shows it (`admin@local`).
 
-**How it goes.** When a part opens, Milton offers it a few seconds after he has started: "Begin?", "Yes" or "Later". "Later" is taken for an answer until the next day. **Milton: Apply for Certification** asks for it by name, and says how many days are left if it is too soon.
+**How it goes.** Once a part is open, Milton offers it the next time he is in use: a few seconds after he has started or, in a VS Code that was never closed, within some twenty minutes of the day beginning. "Begin?", "Yes" or "Later". "Later" is taken for an answer until the next day. **Milton: Apply for Certification** asks for it by name, and says how many days are left if it is too soon.
 
 <p align="center">
   <img src="images/question.png" width="440" alt="A question on Milton's screen with three numbered answers, the second one lit">
@@ -75,9 +75,9 @@ A day of use is a day on which Milton was started, not a day on the calendar. A 
 - **Part two** asks about the same five things from another side and compares each answer with the one on file. However many contradictions he finds, he finds in the number a reason to grant the status.
 - A question left unanswered for two minutes is taken down, and the application with it; nothing is lost but the answers so far. While he waits for an answer he makes no other remarks.
 
-**Founder.** A founder has every case from the start, and can still take the certification. The rank is given with a key, typed into **Milton: Enter Founder Key**; the same key works on any machine. Keys are handed out by the author; the extension only knows their fingerprints. The lock is an honest one, not a strong one: the code is open, and anyone who wants the black case badly enough can have it.
+**Founder.** A founder has every case from the start, and can still take the certification. The rank is given with a key, typed into **Milton: Enter Founder Key**; the same key works on any machine. The extension only knows the fingerprints of its keys, with one exception: a key is hidden in the extension itself, for whoever looks closely at what his Archive lets slip. The lock is an honest one, not a strong one: the code is open, and anyone who wants the black case badly enough can have it.
 
-**What is kept.** The rank, the days counted and the answers of part one, in VS Code's local storage; with Settings Sync on they follow you to your other machines. **Milton: Show user.prof** has him say what he has on file, and **Milton: Erase user.prof** erases it, founder status included.
+**What is kept.** The rank, the day it began and the answers of part one, in VS Code's local storage; with Settings Sync on they follow you to your other machines. **Milton: Show user.prof** has him say what he has on file, and **Milton: Erase user.prof** erases it, founder status included.
 
 ## Sounds
 
@@ -173,6 +173,6 @@ Milton's picture glitches now and then: on average, every two minutes. One in tw
 - It is a sentence. Some of its words can be read; the others have rotted and appear as the bytes they are stored in, in hexadecimal (UTF-8). Whoever turns those bytes back into letters has the whole sentence.
 - Which words rot changes every time, so with patience a sentence can also be pieced together without decoding anything. On a small screen fewer of them rot, because a byte takes three times the room of a letter.
 - There are twelve sentences, written for this extension, in English and in Spanish. None comes up again until all of them have. They are not listed here, so as not to spoil them: they are in [src/hidden.js](../src/hidden.js).
-- There is one more that is not this project's and always appears as bytes only: a quotation from another Croteam game. Like the lines from the game it belongs to Croteam, and `milton.gameQuotes` takes it away.
+- Two more always appear as bytes only, with not a word to read. One is not this project's: a quotation from another Croteam game, which like the lines from the game belongs to Croteam; `milton.gameQuotes` takes it away. The other is worth the trouble of decoding.
 - Nothing shows while Milton is speaking or asleep, nor with `milton.crtEffects` off, nor when VS Code is set to reduce motion. If Milton has something to say, the block goes and he says it.
 - How often is `LEAK_CHANCE` and the timings are in `LEAK`, in `media/milton.js`.
