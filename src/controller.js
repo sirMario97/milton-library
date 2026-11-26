@@ -135,6 +135,7 @@ class MiltonController {
   }
 
   dispose() {
+    this.disposed = true; // VS Code is closing, or the extension is being stopped: no parting sounds
     if (this.pointerStopTimer) clearTimeout(this.pointerStopTimer);
     clearInterval(this.dayTimer);
     this.pointer.dispose();
@@ -313,13 +314,30 @@ class MiltonController {
     return false;
   }
 
-  /** A Milton came into sight or went out of it. */
-  onVisibility() {
+  /**
+   * A Milton came into sight or went out of it.
+   * @param {object} [surface] the one it happened to
+   */
+  onVisibility(surface) {
+    if (surface) this.wentDark(surface);
     if (!this.anyVisible()) {
       this.sounds.stopTyping(); // nobody is left to see what is being written
       this.certification.cancel(); // nor to answer
     }
     this.syncPointer();
+  }
+
+  /**
+   * Out of sight (its section collapsed, the sidebar hidden, another tab in
+   * front), a Milton's page is thrown away by VS Code: his screen has gone
+   * off, with nobody to see the picture collapse. It is heard all the same,
+   * as coming back on will be. Not when he was switched off already.
+   * @param {boolean} [gone] it was closed, not just hidden
+   */
+  wentDark(surface, gone) {
+    if (!surface.lit || (!gone && surface.visible())) return;
+    surface.lit = false;
+    if (!this.poweredOff && !this.disposed) this.playSound('powerOff');
   }
 
   /* ------------------------------------------------------------ surfaces */
@@ -353,7 +371,7 @@ class MiltonController {
       // Back in sight, his page is loaded afresh and he switches on again, with the sound of it.
       // On Windows the program that plays it takes a moment to start: start it now.
       if (view.visible) this.warmUp();
-      this.onVisibility();
+      this.onVisibility(surface);
     });
     view.onDidDispose(() => this.detach(surface));
   }
@@ -361,8 +379,8 @@ class MiltonController {
   openPanel() {
     const panel = vscode.window.createWebviewPanel('milton.panel', t('panel.title'), { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
     const surface = this.attach(panel.webview, () => panel.visible, 'panel');
-    panel.onDidChangeViewState(() => this.onVisibility());
-    panel.onDidDispose(() => this.detach(surface));
+    panel.onDidChangeViewState(() => this.onVisibility(surface));
+    panel.onDidDispose(() => this.detach(surface, true));
     return panel;
   }
 
@@ -371,15 +389,18 @@ class MiltonController {
       enableScripts: true,
       localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
     };
-    const surface = { webview, visible, ready: false };
+    // ready – its page has loaded; lit – his screen is on there (which a page that has gone out of sight no longer is)
+    const surface = { webview, visible, ready: false, lit: false };
     this.surfaces.add(surface);
     webview.onDidReceiveMessage((message) => this.onMessage(surface, message));
     webview.html = renderHtml(webview, this.context.extensionUri, kind);
     return surface;
   }
 
-  detach(surface) {
+  /** @param {boolean} [closed] by the user (a tab closed), as opposed to VS Code shutting down */
+  detach(surface, closed) {
     this.surfaces.delete(surface);
+    if (closed) this.wentDark(surface, true);
     this.onVisibility();
   }
 
@@ -521,6 +542,7 @@ class MiltonController {
       greeting: greeting ? greeting.text : '',
       greetingMood: greeting ? greeting.mood : '',
     });
+    surface.lit = true;
     if (greeting) this.lastSaid = greeting;
   }
 
@@ -542,6 +564,7 @@ class MiltonController {
       if (this.anyVisible()) this.playSound('powerOff');
       else this.sounds.stop();
       this.broadcast({ type: 'power', on: false }, true);
+      for (const surface of this.surfaces) surface.lit = false;
       // off means no process of his left running: once the sound has died away, the one that plays them goes too
       const timer = setTimeout(() => {
         if (this.poweredOff) this.sounds.rest();

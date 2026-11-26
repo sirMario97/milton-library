@@ -582,13 +582,16 @@ async function run() {
     }
   });
 
-  await check('hidden and shown again, his screen comes on with its sound', async () => {
+  await check('hidden, his screen is heard going off; shown again, coming on', async () => {
     const sounds = controller.sounds;
     await quiet();
+    const off = sounds.counts.powerOff;
     await vscode.commands.executeCommand('workbench.action.closeSidebar');
     await waitFor('him to be out of sight', () => !controller.anyVisible(), 5000);
-    await sleep(500);
-    // the worst case: nothing has sounded for a while, and the program that plays the sounds has gone
+    await waitFor('the switch-off sound', () => sounds.counts.powerOff === off + 1, 3000);
+    await quiet();
+    assert.strictEqual(sounds.counts.powerOff, off + 1, 'the switch-off sound, once');
+    // the worst case for what follows: nothing has sounded for a while, and the program that plays the sounds has gone
     sounds.rest();
     const before = { ready: controller.stats.ready, booted: controller.stats.booted, on: sounds.counts.powerOn };
     const play = controller.playSound;
@@ -612,7 +615,7 @@ async function run() {
       controller.playSound = play;
     }
     await quiet();
-    return 'the sound was playing ' + (playing - asked) + ' ms after his screen was told to come on';
+    return 'switched off with the sidebar; shown again, the sound was playing ' + (playing - asked) + ' ms after his screen was told to come on';
   });
 
   await check('the editor-area panel opens and boots', async () => {
