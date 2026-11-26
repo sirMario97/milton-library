@@ -18,6 +18,13 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..', '..');
 
+// `--as=darwin` (or linux, win32) makes process.platform report another system, which is what
+// the code under test goes by. It catches an expectation that only holds on the system a test
+// was written on, before a run on the real thing does. The machine stays what it is: paths and
+// programs are still this system's.
+const pretend = process.argv.find((arg) => arg.startsWith('--as='));
+if (pretend) Object.defineProperty(process, 'platform', { value: pretend.slice(5) });
+
 const { vscode, makeWebviewHost, makeContext } = require('./fake-vscode');
 // Whole-screen tracking and sounds are on by default, and both start real
 // processes. Only the tests about them want that, and they stub the process.
@@ -808,7 +815,8 @@ test('observer: edits become events, positions become gaze hints', async () => {
   assert.strictEqual(placed.col, 9, 'two tabs of four, then one character');
   assert.strictEqual(placed.row, 12, 'ten rows before the fold, then two');
   assert.strictEqual(placed.rows, 30);
-  assert.strictEqual(placed.gutter, Math.round(19 + 4 * placed.charW + 26), 'four digits of line numbers');
+  // (the margin is one line height for the glyphs, the digits, and 26 px of padding and folding arrows)
+  assert.strictEqual(placed.gutter, Math.round(placed.lineH + 4 * placed.charW + 26), 'four digits of line numbers');
   placed = await caretAt(folded, 300, 0);
   assert.strictEqual(placed.row, 30, 'below the last visible line');
 
@@ -1449,6 +1457,6 @@ test('controller: a sound file of the user replaces the built-in one', async () 
       console.log('  FAIL ' + name + '\n       ' + String((err && err.stack) || err).split('\n').join('\n       '));
     }
   }
-  console.log(`\n${tests.length - failed}/${tests.length} passed`);
+  console.log(`\n${tests.length - failed}/${tests.length} passed` + (pretend ? ' (as ' + process.platform + ')' : ''));
   process.exit(failed ? 1 : 0);
 })();

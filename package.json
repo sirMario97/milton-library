@@ -23,6 +23,7 @@
   },
   "scripts": {
     "test": "node test/unit/run.js",
+    "test:platforms": "node test/unit/run.js --as=win32 && node test/unit/run.js --as=darwin && node test/unit/run.js --as=linux",
     "test:behaviour": "node test/harness/run-behaviour.js",
     "test:integration": "node test/integration/launch.js",
     "shoot": "node test/harness/shoot.js",

@@ -63,7 +63,7 @@ The scripts that drive a headless Chrome (the behaviour bench, `shoot.js`, `rend
 ELECTRON_RUN_AS_NODE=1 "<path to>/Code.exe" test/unit/run.js
 ```
 
-**Unit tests.** The extension's logic against `test/unit/fake-vscode.js`. They run on every push, on Linux, Windows and macOS (`.github/workflows/ci.yml`).
+**Unit tests.** The extension's logic against `test/unit/fake-vscode.js`. They run on every push, on Linux, Windows and macOS (`.github/workflows/ci.yml`). Some of what they check differs from one system to another (VS Code's default line height, for one), and an expectation written on one system may not hold on the next. `npm run test:platforms` runs them three times with `process.platform` reporting each system in turn (`--as=darwin` for one), which catches that before a push does. It changes what the code believes, not the machine it runs on.
 
 **Behaviour bench.** `test/harness/behaviour.html` simulates hours of use in seconds and measures what a photograph cannot show: how long a blink takes and how often he blinks, which gestures and which letters he sends to be heard and whether each blip falls on the frame of its letter, what share of the time he follows the mouse, where he believes the text cursor is, what happens while the panel changes size, when he falls asleep and wakes, what the switch does, whether every hidden sentence fits a sidebar screen, decodes back to itself and shows through one glitch in twenty, and how a question is put on the screen, answered and typed in. `run-behaviour.js` runs it in a headless Chrome; the page can also simply be opened in a browser.
 
