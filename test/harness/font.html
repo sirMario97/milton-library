@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Milton — font proof</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 12px;
+        background: #06140c;
+      }
+      canvas {
+        display: block;
+        image-rendering: pixelated;
+        margin-bottom: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="glyphs"></canvas>
+    <canvas id="samples"></canvas>
+    <script src="../../media/font.js"></script>
+    <script>
+      // Proof sheet: every glyph enlarged, then running text at reading size.
+      const F = MiltonFont;
+
+      function paint(canvas, w, h, scale, fill) {
+        const buf = new Uint8Array(w * h);
+        fill(buf, w, h);
+        canvas.width = w;
+        canvas.height = h;
+        canvas.style.width = w * scale + 'px';
+        canvas.style.height = h * scale + 'px';
+        const ctx = canvas.getContext('2d');
+        const img = ctx.createImageData(w, h);
+        for (let i = 0; i < buf.length; i++) {
+          const v = buf[i];
+          // 1 = lit, 2 = guide line
+          img.data[i * 4] = v === 1 ? 110 : v === 2 ? 40 : 6;
+          img.data[i * 4 + 1] = v === 1 ? 255 : v === 2 ? 70 : 20;
+          img.data[i * 4 + 2] = v === 1 ? 160 : v === 2 ? 50 : 12;
+          img.data[i * 4 + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+
+      const chars = F.characters();
+      const perRow = 31;
+      const cellW = 8;
+      const cellH = 13;
+      const rows = Math.ceil(chars.length / perRow);
+      paint(document.getElementById('glyphs'), perRow * cellW + 2, rows * cellH + 2, 5, (buf, w, h) => {
+        chars.forEach((ch, i) => {
+          const x = 2 + (i % perRow) * cellW;
+          const y = 2 + Math.floor(i / perRow) * cellH;
+          // baseline guide under row 6
+          for (let k = 0; k < 6; k++) buf[(y + 7) * w + x + k] = 2;
+          F.draw(buf, w, h, x, y, ch, 1);
+        });
+      });
+
+      const SAMPLES = [
+        'The quick brown fox jumps over the lazy dog. 0123456789',
+        'Sphinx of black quartz, judge my vow; "quoted", (parens) [x] {y} <z>',
+        'El pingüino Wenceslao hizo kilómetros bajo exhaustiva lluvia y frío,',
+        'añoraba a su querido cachorro. ¿Qué? ¡Así es! Ñandú, Ángel, Úrsula.',
+        'jumpy gypsy pygmy quip, jog; a_b a-b a+b a=b a*b a/b a\\b a|b a&b 50% #1 @x $9 ~^`',
+        '> hello, guest. █ ░▒ … — • → ← ↑ ↓ ° ✓ ×',
+      ];
+      paint(document.getElementById('samples'), 440, SAMPLES.length * 11 + 4, 3, (buf, w, h) => {
+        SAMPLES.forEach((line, i) => F.draw(buf, w, h, 3, 3 + i * 11, line, 1));
+      });
+    </script>
+  </body>
+</html>

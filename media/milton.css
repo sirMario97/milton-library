@@ -1,0 +1,71 @@
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+canvas {
+  position: absolute;
+  display: none;
+  /* the picture is drawn at a low resolution and scaled up without smoothing */
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+#crt {
+  cursor: pointer;
+  outline: none;
+}
+
+#crt:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline-offset: -1px;
+}
+
+/* A blurred copy of the screen, added back on top: phosphor bloom. */
+#glow {
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  image-rendering: auto;
+}
+
+#caption {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  margin: 0;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--vscode-descriptionForeground, #9d9d9d);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Hidden from view but still announced by screen readers. */
+#caption:not(.visible) {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

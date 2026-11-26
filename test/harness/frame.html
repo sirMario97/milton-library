@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Milton — harness frame</title>
+    <link rel="stylesheet" href="../../media/milton.css" />
+  </head>
+  <body>
+    <!-- Same markup the extension gives the webview (see src/html.js). -->
+    <div id="stage">
+      <canvas id="crt" tabindex="0" role="img" aria-label="Milton"></canvas>
+      <canvas id="glow" aria-hidden="true"></canvas>
+    </div>
+    <div id="caption" role="status" aria-live="polite"></div>
+    <script src="../../media/font.js"></script>
+    <script src="../../media/milton.js"></script>
+    <script src="frame.js"></script>
+  </body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Milton — behaviour bench</title>
+    <link rel="stylesheet" href="../../media/milton.css" />
+    <style>
+      #out {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        padding: 8px;
+        overflow: auto;
+        font: 11px/1.35 Consolas, monospace;
+        color: #ddd;
+        background: #1e1e1e;
+        white-space: pre-wrap;
+        z-index: 5;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Same markup the extension gives the webview (see src/html.js). -->
+    <div id="stage">
+      <canvas id="crt" tabindex="0" role="img" aria-label="Milton"></canvas>
+      <canvas id="glow" aria-hidden="true"></canvas>
+    </div>
+    <div id="caption" role="status" aria-live="polite"></div>
+    <pre id="out">running…</pre>
+    <script>
+      // Stand in for VS Code: collect what the page posts, keep its state.
+      window.__posted = [];
+      window.__state = undefined;
+      window.acquireVsCodeApi = () => ({
+        postMessage: (message) => window.__posted.push(message),
+        getState: () => window.__state,
+        setState: (state) => (window.__state = state),
+      });
+    </script>
+    <script src="../../media/font.js"></script>
+    <script src="../../media/milton.js"></script>
+    <script>
+      // src/hidden.js is written for the host; here its sentences are tried on the glass.
+      var module = { exports: {} };
+    </script>
+    <script src="../../src/hidden.js"></script>
+    <script>
+      window.__hidden = module.exports;
+    </script>
+    <script src="behaviour.js"></script>
+  </body>
+</html>

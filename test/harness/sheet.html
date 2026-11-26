@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Milton — contact sheet</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 10px;
+        background: #2b2b2b;
+        color: #ddd;
+        font: 11px/1.3 Consolas, monospace;
+      }
+      #grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        padding: 2px 0 3px;
+        white-space: pre;
+      }
+      iframe {
+        display: block;
+        border: 1px solid #555;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="grid"></div>
+    <script>
+      // Contact sheets: ?set=<name> picks which group of states to lay out.
+      const SAY = 'An error. How very human of you.';
+      const SETS = {
+        moods: ['neutral', 'bored', 'skeptical', 'amused', 'curious', 'alarmed', 'stern'].map((m) => ({
+          label: m,
+          w: 300,
+          h: 250,
+          q: 'mood=' + m + '&mx=0.5&my=0.3',
+        })),
+        gaze: [
+          ['up-left', 0.02, 0.02],
+          ['up', 0.5, 0.0],
+          ['up-right', 0.98, 0.02],
+          ['left', 0.0, 0.4],
+          ['centre', 0.5, 0.36],
+          ['right', 1.0, 0.4],
+          ['down-left', 0.02, 0.98],
+          ['down', 0.5, 1.0],
+          ['down-right', 0.98, 0.98],
+        ].map(([label, mx, my]) => ({ label, w: 260, h: 220, q: 'mx=' + mx + '&my=' + my })),
+        blink: [1, 0.75, 0.5, 0.25, 0].map((k) => ({ label: 'lids ' + k, w: 260, h: 220, q: 'mx=0.5&my=0.3&blink=' + k })),
+        sizes: [
+          [120, 100],
+          [180, 150],
+          [206, 176],
+          [220, 190],
+          [250, 215],
+          [300, 250],
+          [340, 285],
+          [420, 350],
+          [600, 150],
+          [160, 400],
+          [80, 60],
+        ].map(([w, h]) => ({ label: w + 'x' + h, w, h, q: 'id=' + w + 'x' + h + '&mx=0.9&my=0.2&say=' + encodeURIComponent(SAY) + '&t=4' })),
+        // the character eye with nothing else on the glass, from large to very small
+        small: [
+          [260, 220],
+          [206, 176],
+          [180, 150],
+          [150, 125],
+          [120, 100],
+          [100, 80],
+          [80, 60],
+          [60, 50],
+        ].map(([w, h]) => ({ label: w + 'x' + h, w, h, q: 'id=s' + w + 'x' + h + '&mx=0.3&my=0.3' })),
+        // a panel being dragged taller, a few pixels at a time: the picture should grow, not hop about
+        resize: [150, 160, 168, 174, 178, 182, 186, 190, 199, 212, 226, 240].map((h) => ({ label: '337x' + h, w: 337, h, q: 'id=r' + h + '&mx=0.3&my=0.3' })),
+        // and wider
+        resizeW: [150, 158, 170, 190, 204, 210, 214, 218, 222, 240, 280, 300].map((w) => ({ label: w + 'x199', w, h: 199, q: 'id=w' + w + '&mx=0.3&my=0.3' })),
+        power: [
+          { label: 'on', w: 260, h: 220, q: 'id=p0&mx=0.5&my=0.3' },
+          { label: 'switching off 0.1s', w: 260, h: 220, q: 'id=p1&mx=0.5&my=0.3&off=0.1' },
+          { label: 'switching off 0.25s', w: 260, h: 220, q: 'id=p2&mx=0.5&my=0.3&off=0.25' },
+          { label: 'switching off 0.36s', w: 260, h: 220, q: 'id=p3&mx=0.5&my=0.3&off=0.36' },
+          { label: 'off', w: 260, h: 220, q: 'id=p4&mx=0.5&my=0.3&off=1' },
+          { label: 'asleep', w: 260, h: 220, q: 'id=p5&sleep=1&t=4' },
+          { label: 'drowsy (70% of the way to sleep)', w: 260, h: 220, q: 'id=p6&sleepAfter=10&t=8' },
+        ],
+        text: [
+          { label: 'typing', w: 300, h: 250, q: 'say=' + encodeURIComponent(SAY) + '&t=0.9' },
+          { label: 'typed', w: 300, h: 250, q: 'say=' + encodeURIComponent(SAY) + '&t=3' },
+          {
+            label: 'es',
+            w: 300,
+            h: 250,
+            q: 'say=' + encodeURIComponent('¿Otra vez tú? Qué sorpresa tan pequeña.') + '&t=3',
+          },
+          {
+            label: 'long (page 1)',
+            w: 300,
+            h: 250,
+            q:
+              'say=' +
+              encodeURIComponent('You call it a bug. I call it the program doing exactly what you told it to. Which of us is confused?') +
+              '&t=3',
+          },
+          { label: 'caption', w: 300, h: 300, q: 'caption=1&say=' + encodeURIComponent(SAY) + '&t=3' },
+          { label: 'human eye', w: 300, h: 250, q: 'eye=human&mx=0.2&my=0.8' },
+          { label: 'serpent eye', w: 300, h: 250, q: 'eye=serpent&mx=0.2&my=0.8' },
+          { label: 'asleep', w: 300, h: 250, q: 'sleep=1&t=4' },
+          { label: 'glitch', w: 300, h: 250, q: 'glitch=1&mx=0.5&my=0.3&t=0.2' },
+        ],
+        boot: [0.12, 0.3, 0.5, 0.75, 1.4, 2.6, 3.4, 4.2].map((t) => ({
+          label: 'boot t=' + t,
+          w: 300,
+          h: 250,
+          q: 'boot=full&t0=' + t + '&t=0&greet=' + encodeURIComponent('Hello, guest.'),
+        })),
+        themes: [
+          ['green / dark', 'green', '#1e1e1e'],
+          ['amber / dark', 'amber', '#1e1e1e'],
+          ['cream / dark', 'cream', '#252526'],
+          ['cream / light', 'cream', '#f3f3f3'],
+          ['blue / dark', 'blue', '#0d1117'],
+          ['green / light', 'green', '#f3f3f3'],
+          ['amber / light', 'amber', '#ffffff'],
+          ['no fx', 'green', '#1e1e1e'],
+        ].map(([label, phosphor, bg], i) => ({
+          label,
+          w: 300,
+          h: 250,
+          q: 'phosphor=' + phosphor + '&bg=' + encodeURIComponent(bg) + (label === 'no fx' ? '&fx=0' : '') + '&mx=0.8&my=0.1&say=' + encodeURIComponent('Still here.') + '&t=3',
+        })),
+        // the four cases, on a dark and on a light theme, and at the size of a sidebar
+        cases: ['classic', 'blue', 'gold', 'black'].flatMap((c) => [
+          { label: c + ' / dark', w: 300, h: 250, q: 'id=cd&case=' + c + '&bg=' + encodeURIComponent('#1f1f1f') + '&mx=0.7&my=0.2' },
+          { label: c + ' / light', w: 300, h: 250, q: 'id=cl&case=' + c + '&bg=' + encodeURIComponent('#f3f3f3') + '&mx=0.7&my=0.2' },
+          { label: c + ' / sidebar', w: 337, h: 199, q: 'id=cs&case=' + c + '&bg=' + encodeURIComponent('#181818') + '&mx=0.7&my=0.2' },
+        ]),
+        // a block of the Archive showing through a glitch
+        leak: [
+          ['sidebar', 337, 199, 'I was asked to help. Nobody said whom.', 0],
+          ['sidebar es', 337, 199, 'La duda no es un fallo. Es la auditoría.', 0],
+          ['sidebar sealed', 337, 199, 'ARE YOU SERIOUS?', 1],
+          ['panel', 300, 250, 'If you can read this, you had the time.', 0],
+          ['large', 420, 350, 'Me pidieron ayudar. Nadie dijo a quién.', 0],
+          ['large sealed', 420, 350, 'ARE YOU SERIOUS?', 1],
+          ['small', 206, 176, 'Who audits the auditor?', 0],
+          ['tearing in', 337, 199, 'Nobody reads the logs. I do.', 0, 0.1],
+        ].map(([label, w, h, text, sealed, t], i) => ({
+          label,
+          w,
+          h,
+          q: 'id=k' + i + '&leak=' + encodeURIComponent(text) + (sealed ? '&sealed=1' : '') + '&t=' + (t || 1),
+        })),
+        far: [
+          ['far right-up', 1400, -300],
+          ['far right-down', 1400, 700],
+          ['far left', -900, 100],
+          ['near right', 400, 110],
+          ['hint top', null, '0.5,0.02'],
+          ['hint bottom', null, '0.5,0.98'],
+        ].map(([label, x, y]) => ({
+          label,
+          w: 260,
+          h: 220,
+          q: x === null ? 'hint=' + y : 'far=' + x + ',' + y,
+        })),
+      };
+
+      const params = new URLSearchParams(location.search);
+      const set = SETS[params.get('set') || 'moods'] || SETS.moods;
+      const grid = document.getElementById('grid');
+      const captions = new Map();
+      for (const item of set) {
+        const fig = document.createElement('figure');
+        const cap = document.createElement('figcaption');
+        cap.textContent = item.label;
+        const frame = document.createElement('iframe');
+        frame.width = item.w;
+        frame.height = item.h;
+        frame.src = 'frame.html?' + item.q;
+        captions.set('?' + item.q, { cap, label: item.label });
+        fig.append(cap, frame);
+        grid.append(fig);
+      }
+      window.addEventListener('message', (ev) => {
+        const d = ev.data;
+        const entry = d && captions.get(d.frame);
+        if (!entry) return;
+        entry.cap.textContent =
+          entry.label + '  P=' + d.P + ' mon=' + d.mw + 'x' + d.mh + ' text=' + d.cols + 'x' + d.rows + (d.calibrated ? ' cal a=' + d.a.toFixed(2) : '');
+      });
+    </script>
+  </body>
+</html>

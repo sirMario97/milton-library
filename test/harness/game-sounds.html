@@ -1,0 +1,344 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Milton — sounds from the game</title>
+    <style>
+      body { margin: 0; background: #1b1b1b; color: #ccc; font: 12px Consolas, monospace; }
+      canvas { display: block; }
+      h2 { margin: 10px 8px 0; font: bold 14px Consolas, monospace; color: #ffd866; }
+    </style>
+  </head>
+  <body>
+    <!--
+      Where the four sounds in media/sounds/game/ come from: recordings of the
+      game made by the project's owner, kept in "media/original recording/".
+
+        milton.mp4    walking up to a terminal, using it, a paragraph printed
+        milton_2.mp4  leaving a terminal
+
+      Each sound is cut out of the video's sound track and cleaned: the game's
+      music, wind and footsteps are in the recordings too. Cleaning means
+      looking at the sound as short-time spectra and keeping only what stands
+      clear of the background, measured in the moments before and after.
+
+      This page cannot be opened from disk (it fetches the recordings); run
+      test/harness/render-sounds.js game, which also saves the results and a
+      picture.
+      ?only=move|key|on|off does one sound; the other parameters are read with
+      num() below and move the cuts and thresholds.
+    -->
+    <script src="sound-kit.js"></script>
+    <script>
+      'use strict';
+      const q = new URLSearchParams(location.search);
+      const only = q.get('only') || '';
+      const SIZE = 2048;
+      const HOP = 256;
+      const frameOf = (t) => Math.round((t * RATE + SIZE / 2) / HOP);
+      const hzOf = (k) => (k * RATE) / SIZE;
+      const smooth = (a, b, v) => {
+        const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+      };
+
+      /** The level each frequency has in the stretches where only the background is heard. */
+      function profile(frames, spans, pct) {
+        const bins = SIZE / 2 + 1;
+        const out = new Float32Array(bins);
+        const idx = [];
+        for (const [a, b] of spans) for (let f = Math.max(0, frameOf(a)); f < Math.min(frames.length, frameOf(b)); f++) idx.push(f);
+        const col = new Float32Array(idx.length);
+        for (let k = 0; k < bins; k++) {
+          for (let i = 0; i < idx.length; i++) col[i] = frames[idx[i]].mag[k];
+          const sorted = Float32Array.from(col).sort();
+          out[k] = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * pct))] || 0;
+        }
+        // a little wider in frequency, so a background note that drifts is still covered
+        const wide = new Float32Array(bins);
+        for (let k = 0; k < bins; k++) wide[k] = Math.max(out[Math.max(0, k - 1)], out[k], out[Math.min(bins - 1, k + 1)]);
+        return wide;
+      }
+
+      /**
+       * Keep what stands clear of the background, drop the rest.
+       * o: { x, t0, t1, before: [[a,b]..], after: [[a,b]..] | null, pct, lo, hi, shape(hz, t) -> extra gain, fade: [in, out] }
+       * `lo`/`hi`: how many times the background level a frequency must reach to be let through at all / in full.
+       */
+      function clean(o) {
+        const pad = 0.6;
+        const a = Math.max(0, Math.floor((o.t0 - pad) * RATE));
+        const allSpans = (o.before || []).concat(o.after || []);
+        const lo = Math.min(o.t0, ...allSpans.map((s) => s[0])) - 0.05;
+        const hi = Math.max(o.t1, ...allSpans.map((s) => s[1])) + 0.05;
+        const s0 = Math.max(0, Math.floor(lo * RATE));
+        const s1 = Math.min(o.x.length, Math.ceil(hi * RATE));
+        const seg = o.x.subarray(s0, s1);
+        const off = s0 / RATE;
+        const frames = DSP.stft(seg, SIZE, HOP);
+        const rel = (spans) => spans.map(([p, r]) => [p - off, r - off]);
+        const nBefore = profile(frames, rel(o.before), o.pct || 0.9);
+        const nAfter = o.after && o.after.length ? profile(frames, rel(o.after), o.pct || 0.9) : nBefore;
+        const f0 = frameOf(o.t0 - off);
+        const f1 = frameOf(o.t1 - off);
+        const bins = SIZE / 2 + 1;
+        const gains = [];
+        for (let f = 0; f < frames.length; f++) {
+          const g = new Float32Array(bins);
+          if (f >= f0 - 2 && f <= f1 + 2) {
+            const w = Math.max(0, Math.min(1, (f - f0) / Math.max(1, f1 - f0)));
+            const t = off + (f * HOP - SIZE / 2) / RATE;
+            for (let k = 0; k < bins; k++) {
+              const n = Math.max(1e-7, nBefore[k] + (nAfter[k] - nBefore[k]) * w);
+              g[k] = smooth(o.lo || 1.6, o.hi || 3.2, frames[f].mag[k] / n) * (o.shape ? o.shape(hzOf(k), t) : 1);
+            }
+          }
+          gains.push(g);
+        }
+        // a lone bright dot is noise, a lone dark dot inside the sound is a hole: even both out
+        for (let f = 0; f < frames.length; f++) {
+          const g = new Float32Array(bins);
+          for (let k = 0; k < bins; k++) {
+            let s = 0;
+            let n = 0;
+            for (let df = -1; df <= 1; df++) {
+              const ff = f + df;
+              if (ff < 0 || ff >= frames.length) continue;
+              for (let dk = -1; dk <= 1; dk++) {
+                const kk = k + dk;
+                if (kk < 0 || kk >= bins) continue;
+                const wgt = df === 0 && dk === 0 ? 2 : 1;
+                s += gains[ff][kk] * wgt;
+                n += wgt;
+              }
+            }
+            g[k] = s / n;
+          }
+          DSP.applyGain(frames[f], g);
+        }
+        const y = DSP.istft(frames, SIZE, HOP, seg.length);
+        const from = Math.floor((o.t0 - off) * RATE);
+        const to = Math.floor((o.t1 - off) * RATE);
+        const out = Float32Array.from(y.subarray(from, to));
+        fade(out, o.fade ? o.fade[0] : 0.004, o.fade ? o.fade[1] : 0.02);
+        return out;
+      }
+
+      function fade(x, tin, tout) {
+        const nin = Math.floor(tin * RATE);
+        const nout = Math.floor(tout * RATE);
+        for (let i = 0; i < nin && i < x.length; i++) x[i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / nin);
+        for (let i = 0; i < nout && i < x.length; i++) x[x.length - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / nout);
+        return x;
+      }
+
+      function normalise(x, peakDb) {
+        const p = DSP.peak(x);
+        const k = p > 0 ? Math.pow(10, peakDb / 20) / p : 1;
+        for (let i = 0; i < x.length; i++) x[i] *= k;
+        return x;
+      }
+
+      /**
+       * Bring the whole sound up to a loudness (RMS) and hold back only the moments that would
+       * then go over the ceiling: the gain dips for those few milliseconds and nothing is clipped.
+       */
+      function level(x, rmsDb, ceilDb) {
+        const k = Math.pow(10, rmsDb / 20) / Math.max(1e-9, DSP.rms(x));
+        const ceil = Math.pow(10, ceilDb / 20);
+        const reach = Math.floor(0.002 * RATE);
+        const gain = new Float32Array(x.length);
+        for (let i = 0; i < x.length; i++) {
+          let m = 0;
+          for (let j = Math.max(0, i - reach); j <= Math.min(x.length - 1, i + reach); j++) m = Math.max(m, Math.abs(x[j] * k));
+          gain[i] = m > ceil ? ceil / m : 1;
+        }
+        const soft = Math.floor(0.003 * RATE);
+        for (let i = 0; i < x.length; i++) {
+          let s = 0;
+          let n = 0;
+          for (let j = Math.max(0, i - soft); j <= Math.min(x.length - 1, i + soft); j++) {
+            s += gain[j];
+            n++;
+          }
+          x[i] *= k * Math.min(gain[i], s / n);
+        }
+        return x;
+      }
+
+      /** Cut the silence off both ends, leaving a few milliseconds. */
+      function trim(x, floorDb, keep) {
+        const thr = DSP.peak(x) * Math.pow(10, floorDb / 20);
+        let a = 0;
+        let b = x.length - 1;
+        while (a < x.length && Math.abs(x[a]) < thr) a++;
+        while (b > a && Math.abs(x[b]) < thr) b--;
+        const k = Math.floor((keep || 0.004) * RATE);
+        return Float32Array.from(x.subarray(Math.max(0, a - k), Math.min(x.length, b + k)));
+      }
+
+      const report = [];
+      function show(title, raw, t0, t1, cleaned, pps, extra) {
+        const h = document.createElement('h2');
+        h.textContent = title;
+        document.body.append(h);
+        const rawPeak = DSP.db(DSP.peak(raw, Math.floor(t0 * RATE), Math.floor(t1 * RATE)));
+        document.body.append(DSP.picture(raw, Object.assign({ t0, t1, pps, maxHz: 14000, topDb: rawPeak - 12, floorDb: rawPeak - 78, specH: 250, fft: 1024, title: 'recording  ' + t0 + '-' + t1 + ' s, peak ' + rawPeak.toFixed(1) + ' dB' }, extra || {})));
+        const p = DSP.db(DSP.peak(cleaned));
+        document.body.append(DSP.picture(cleaned, { pps, maxHz: 14000, topDb: p - 12, floorDb: p - 78, specH: 250, fft: 1024, title: 'result  ' + (cleaned.length / RATE).toFixed(3) + ' s, peak ' + p.toFixed(1) + ' dB, rms ' + DSP.db(DSP.rms(cleaned)).toFixed(1) + ' dB' }));
+        report.push(title + ': ' + (cleaned.length / RATE).toFixed(3) + ' s, peak ' + p.toFixed(1) + ' dB, rms ' + DSP.db(DSP.rms(cleaned)).toFixed(1) + ' dB');
+      }
+
+      window.ready = (async () => {
+        const v1 = DSP.mono(await DSP.load('media/original recording/milton.mp4'));
+        const v2buf = await DSP.load('media/original recording/milton_2.mp4');
+        const v2 = DSP.mono(v2buf);
+
+        /* ---------------------------------------------------------- movement */
+        if (!only || only === 'move') {
+          // The low square beep the terminal gives when the eye moves; three of them are heard
+          // on the way to the terminal. The third (2.985-3.115 s) is loud and has nothing on top.
+          const t0 = num('m0', 2.965);
+          const t1 = num('m1', 3.15);
+          let y = clean({ x: v1, t0, t1, before: [[2.60, 2.84], [3.26, 3.48]], pct: 0.8, lo: 2, hi: 4, shape: (hz) => smooth(150, 330, hz), fade: [0.002, 0.012] });
+          y = trim(y, -38, 0.003);
+          fade(y, 0.0015, 0.006);
+          normalise(y, -1);
+          show('move (the eye moves or blinks)', v1, 2.85, 3.25, y, 2400);
+          await DSP.save('move.wav', DSP.wav(y));
+        }
+
+        /* --------------------------------------------------------------- key */
+        if (!only || only === 'key') {
+          // Fourteen identical 30 ms beeps while a paragraph is printed. Each is found by the
+          // level of its pitch, cleaned, lined up with the others and averaged: what they have
+          // in common is the beep, what differs is the hiss behind it.
+          const a = 5.15;
+          const b = 6.42;
+          const fine = DSP.stft(v1.subarray(Math.floor(a * RATE), Math.floor(b * RATE)), 512, 32);
+          const k0 = Math.round((8250 / RATE) * 512);
+          const k1 = Math.round((8950 / RATE) * 512);
+          const env = fine.map((f) => {
+            let s = 0;
+            for (let k = k0; k <= k1; k++) s += f.mag[k] * f.mag[k];
+            return Math.sqrt(s);
+          });
+          const mx = Math.max(...env);
+          const onsets = [];
+          let on = -1;
+          for (let i = 0; i < env.length; i++) {
+            if (on < 0 && env[i] >= mx * 0.35) on = i;
+            else if (on >= 0 && env[i] < mx * 0.35) {
+              if ((i - on) * 32 / RATE > 0.02) onsets.push(a + (on * 32 - 256) / RATE + 256 / RATE);
+              on = -1;
+            }
+          }
+          const beepShape = (hz) => Math.max(smooth(7900, 8300, hz) * (1 - smooth(8950, 9350, hz)), smooth(12400, 12700, hz) * (1 - smooth(13200, 13500, hz)));
+          const pre = 0.012;
+          const len = Math.floor(0.06 * RATE);
+          const takes = [];
+          for (const t of onsets) {
+            // the background, for each beep, is the hiss on either side of it
+            const y = clean({ x: v1, t0: t - pre, t1: t - pre + 0.06, before: [[5.02, 5.10]], pct: 0.5, lo: 1.2, hi: 2.5, shape: beepShape, fade: [0, 0] });
+            takes.push(y.subarray(0, len));
+          }
+          // line the takes up on the first one
+          const ref = takes[0];
+          const sum = new Float32Array(len);
+          const lags = [];
+          let coherent = 0;
+          for (const tk of takes) {
+            let best = 0;
+            let bestV = -Infinity;
+            for (let lag = -220; lag <= 220; lag++) {
+              let s = 0;
+              for (let i = Math.max(0, -lag); i < Math.min(len, len - lag); i++) s += ref[i] * tk[i + lag];
+              if (s > bestV) {
+                bestV = s;
+                best = lag;
+              }
+            }
+            lags.push(best);
+            for (let i = 0; i < len; i++) {
+              const j = i + best;
+              if (j >= 0 && j < len) sum[i] += tk[j] / takes.length;
+            }
+            coherent += DSP.rms(tk);
+          }
+          const gain = DSP.rms(sum) / (coherent / takes.length);
+          let y = trim(sum, -26, 0.001);
+          fade(y, 0.0012, 0.0025);
+          normalise(y, -1);
+          show('key (one letter)', v1, 5.33, 5.42, y, 9000);
+          report.push('  ' + onsets.length + ' beeps averaged; lags ' + lags.join(',') + '; the average is ' + (gain * 100).toFixed(0) + '% as strong as one take (100% = they are the same sound)');
+          await DSP.save('key.wav', DSP.wav(y));
+        }
+
+        /* ---------------------------------------------------------- power on */
+        if (!only || only === 'on') {
+          const t0 = num('on0', 4.436);
+          const t1 = num('on1', 4.93);
+          // The eye's beep (441 Hz and its harmonics) is still sounding for the first 55 ms; take it out.
+          const beepEnds = 4.50;
+          const f0 = num('f0', 441);
+          const notBeep = (hz, t) => {
+            if (t > beepEnds) return 1;
+            const n = Math.round(hz / f0);
+            if (n < 1) return 0;
+            const d = Math.abs(hz - n * f0);
+            return smooth(28, 60, d);
+          };
+          let y = clean({
+            x: v1,
+            t0,
+            t1,
+            before: [[3.36, 3.82], [3.92, 4.20]],
+            after: [[4.95, 5.09]],
+            pct: 0.85,
+            lo: 1.8,
+            hi: 3.6,
+            shape: (hz, t) => smooth(520, 900, hz) * notBeep(hz, t),
+            fade: [0.003, 0.03],
+          });
+          y = trim(y, -45, 0.004);
+          fade(y, 0.002, 0.02);
+          // the click it starts with is four times as tall as the sweeps that follow
+          level(y, num('onRms', -17), -1);
+          show('power on', v1, 4.38, 4.98, y, 1700);
+          await DSP.save('power-on.wav', DSP.wav(y));
+        }
+
+        /* --------------------------------------------------------- power off */
+        if (!only || only === 'off') {
+          const t0 = num('off0', 5.165);
+          const t1 = num('off1', 5.93);
+          // Music comes up under this one, mostly below 1 kHz, and keeps rising after it. The
+          // background level is therefore taken before AND after, and slid from one to the other.
+          const lowCut = num('cut', 1000);
+          let y = clean({
+            x: v2,
+            t0,
+            t1,
+            before: [[4.42, 5.02]],
+            after: [[5.98, 6.46]],
+            pct: 0.92,
+            lo: num('lo', 2.2),
+            hi: num('hi', 4.5),
+            shape: (hz, t) => smooth(lowCut * 0.55, lowCut, hz),
+            fade: [0.003, 0.08],
+          });
+          y = trim(y, -45, 0.004);
+          fade(y, 0.002, 0.05);
+          normalise(y, -1);
+          show('power off', v2, 5.1, 6.0, y, 1700);
+          await DSP.save('power-off.wav', DSP.wav(y));
+        }
+        return report.join('\n');
+      })();
+
+      function num(k, d) {
+        return q.has(k) ? Number(q.get(k)) : d;
+      }
+    </script>
+  </body>
+</html>

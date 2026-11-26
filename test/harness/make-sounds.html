@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Milton — sound workshop</title>
+    <style>
+      body {
+        margin: 16px;
+        font: 13px/1.4 Consolas, monospace;
+        color: #ddd;
+        background: #1e1e1e;
+      }
+      button {
+        font: inherit;
+        margin-right: 8px;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      Where the synthesised set of Milton's sounds is made (media/sounds/synth/,
+      used when milton.gameSounds is off). Nothing here is recorded: a relay
+      click, the thump and hum of a tube charging, a rising whine, a beep; a
+      blip for each letter; a short low buzz for the eye. This page renders
+      them and offers them as WAV files, all at full level: how loud each is
+      against the others is decided in src/sound.js.
+
+      To change a sound: edit SOUNDS below, open this page, listen, download,
+      and replace the file in media/sounds/synth/. Or let
+      test/harness/render-sounds.js synth do it: served by that script, the
+      page hands the files over by itself.
+    -->
+    <p>
+      <button data-play="powerOn">Play switch-on</button>
+      <button data-play="powerOff">Play switch-off</button>
+      <button data-play="move">Play eye movement</button>
+      <button data-play="key">Play letter</button>
+      <a id="dl-powerOn" download="power-on.wav">power-on.wav</a> ·
+      <a id="dl-powerOff" download="power-off.wav">power-off.wav</a> ·
+      <a id="dl-move" download="move.wav">move.wav</a> ·
+      <a id="dl-key" download="key.wav">key.wav</a>
+    </p>
+    <pre id="out">rendering…</pre>
+    <script>
+      'use strict';
+      const RATE = 44100;
+
+      function noiseBuffer(ac, seconds) {
+        const buf = ac.createBuffer(1, Math.max(1, Math.floor(ac.sampleRate * seconds)), ac.sampleRate);
+        const data = buf.getChannelData(0);
+        let seed = 0x2f6e2b1;
+        for (let i = 0; i < data.length; i++) {
+          // a fixed sequence, so the sound is the same every time
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          data[i] = seed / 2147483648 - 1;
+        }
+        return buf;
+      }
+
+      /** One enveloped oscillator: `freq` and `gain` are lists of [time, value] points. */
+      function tone(ac, out, t0, type, freq, gain) {
+        const osc = ac.createOscillator();
+        const amp = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq[0][1], t0 + freq[0][0]);
+        for (let i = 1; i < freq.length; i++) osc.frequency.exponentialRampToValueAtTime(freq[i][1], t0 + freq[i][0]);
+        amp.gain.setValueAtTime(0, t0);
+        for (const [at, value] of gain) amp.gain.linearRampToValueAtTime(value, t0 + at);
+        osc.connect(amp);
+        amp.connect(out);
+        osc.start(t0 + freq[0][0]);
+        osc.stop(t0 + gain[gain.length - 1][0] + 0.02);
+      }
+
+      /** A burst of filtered noise: clicks, crackle, the fizz of a collapsing picture. */
+      function hiss(ac, out, t0, filterType, filterHz, gain) {
+        const length = gain[gain.length - 1][0] + 0.02;
+        const src = ac.createBufferSource();
+        src.buffer = noiseBuffer(ac, length);
+        const filter = ac.createBiquadFilter();
+        filter.type = filterType;
+        filter.frequency.value = filterHz;
+        const amp = ac.createGain();
+        amp.gain.setValueAtTime(0, t0);
+        for (const [at, value] of gain) amp.gain.linearRampToValueAtTime(value, t0 + at);
+        src.connect(filter);
+        filter.connect(amp);
+        amp.connect(out);
+        src.start(t0);
+        src.stop(t0 + length);
+      }
+
+      const SOUNDS = {
+        powerOn(ac, out, t) {
+          // relay
+          hiss(ac, out, t, 'bandpass', 2400, [[0.002, 0.5], [0.03, 0]]);
+          // the tube charging: a thump that settles into mains hum
+          tone(ac, out, t + 0.03, 'sine', [[0, 96], [0.22, 52]], [[0.012, 0.55], [0.3, 0.16], [0.9, 0.05], [1.25, 0]]);
+          tone(ac, out, t + 0.03, 'triangle', [[0, 104], [0.25, 104]], [[0.05, 0.07], [0.8, 0.03], [1.2, 0]]);
+          // flyback whine winding up
+          tone(ac, out, t + 0.06, 'sine', [[0, 1800], [0.45, 9800]], [[0.08, 0.02], [0.45, 0.026], [0.8, 0.008], [1.1, 0]]);
+          // static as the picture comes up
+          hiss(ac, out, t + 0.1, 'highpass', 5200, [[0.1, 0.045], [0.32, 0.012], [0.6, 0]]);
+          // ready
+          tone(ac, out, t + 0.86, 'square', [[0, 988], [0.09, 988]], [[0.006, 0.09], [0.075, 0.09], [0.1, 0]]);
+        },
+        powerOff(ac, out, t) {
+          hiss(ac, out, t, 'bandpass', 1900, [[0.002, 0.5], [0.035, 0]]);
+          // the whine and the hum winding down together
+          tone(ac, out, t + 0.01, 'sine', [[0, 9000], [0.28, 420]], [[0.01, 0.03], [0.2, 0.012], [0.3, 0]]);
+          tone(ac, out, t + 0.01, 'sine', [[0, 130], [0.4, 34]], [[0.01, 0.5], [0.14, 0.24], [0.5, 0]]);
+          // the picture collapsing to a dot
+          hiss(ac, out, t + 0.02, 'highpass', 3600, [[0.01, 0.07], [0.22, 0]]);
+        },
+        // the eye moves or blinks: a short, low, hollow buzz that sags a little
+        move(ac, out, t) {
+          tone(ac, out, t, 'square', [[0, 330], [0.11, 300]], [[0.004, 0.3], [0.09, 0.3], [0.115, 0]]);
+          tone(ac, out, t, 'sine', [[0, 165], [0.11, 150]], [[0.004, 0.25], [0.09, 0.2], [0.115, 0]]);
+        },
+        // one letter on the screen: a blip
+        key(ac, out, t) {
+          tone(ac, out, t, 'square', [[0, 1760], [0.022, 1760]], [[0.002, 0.3], [0.018, 0.3], [0.024, 0]]);
+        },
+      };
+      const FILES = { powerOn: 'power-on.wav', powerOff: 'power-off.wav', move: 'move.wav', key: 'key.wav' };
+
+      /** Mono 16-bit PCM in a RIFF container. */
+      function wav(samples) {
+        const bytes = new Uint8Array(44 + samples.length * 2);
+        const view = new DataView(bytes.buffer);
+        const text = (at, s) => {
+          for (let i = 0; i < s.length; i++) bytes[at + i] = s.charCodeAt(i);
+        };
+        text(0, 'RIFF');
+        view.setUint32(4, 36 + samples.length * 2, true);
+        text(8, 'WAVEfmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // mono
+        view.setUint32(24, RATE, true);
+        view.setUint32(28, RATE * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        text(36, 'data');
+        view.setUint32(40, samples.length * 2, true);
+        for (let i = 0; i < samples.length; i++) {
+          view.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767), true);
+        }
+        return bytes;
+      }
+
+      function base64(bytes) {
+        let s = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        return btoa(s);
+      }
+
+      async function render(name) {
+        const off = new OfflineAudioContext(1, RATE * 2, RATE);
+        SOUNDS[name](off, off.destination, 0.01);
+        const data = (await off.startRendering()).getChannelData(0);
+        let last = 0;
+        let peak = 0;
+        for (let i = 0; i < data.length; i++) {
+          const v = Math.abs(data[i]);
+          if (v > peak) peak = v;
+          if (v > 0.0015) last = i;
+        }
+        // cut the silence off both ends, leaving a short tail
+        let first = 0;
+        while (first < last && Math.abs(data[first]) <= 0.0015) first++;
+        const tail = last / RATE > 0.2 ? 0.03 : 0.004;
+        const samples = data.slice(Math.max(0, first - 8), Math.min(data.length, last + Math.floor(RATE * tail)));
+        // every sound at the same full level
+        for (let i = 0; i < samples.length; i++) samples[i] *= 0.89 / peak;
+        const bytes = wav(samples);
+        return { name, peak: 0.89, seconds: samples.length / RATE, bytes, encoded: base64(bytes) };
+      }
+
+      // (render-sounds.js waits for this)
+      window.ready = Promise.all(Object.keys(SOUNDS).map(render)).then(async (sounds) => {
+        const lines = [];
+        for (const s of sounds) {
+          document.getElementById('dl-' + s.name).href = 'data:audio/wav;base64,' + s.encoded;
+          lines.push(FILES[s.name] + ': ' + s.seconds.toFixed(3) + ' s, peak ' + s.peak.toFixed(2));
+          // served by render-sounds.js: hand the file over
+          if (location.protocol === 'http:') await fetch('/out/' + FILES[s.name], { method: 'POST', body: s.bytes });
+        }
+        document.getElementById('out').textContent = lines.join('\n');
+        document.title = 'rendered';
+        return lines.join('\n');
+      });
+
+      for (const button of document.querySelectorAll('button[data-play]')) {
+        button.addEventListener('click', () => {
+          const ac = new AudioContext();
+          SOUNDS[button.dataset.play](ac, ac.destination, ac.currentTime + 0.02);
+        });
+      }
+    </script>
+  </body>
+</html>

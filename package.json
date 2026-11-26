@@ -1,0 +1,342 @@
+{
+  "name": "milton-library",
+  "displayName": "Milton Library (unofficial fan project)",
+  "description": "%description%",
+  "version": "0.2.0",
+  "icon": "media/icon.png",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "companion",
+    "pet",
+    "pixel art",
+    "terminal",
+    "crt",
+    "talos principle",
+    "milton"
+  ],
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "type": "webview",
+          "id": "milton.terminal",
+          "name": "Milton",
+          "contextualTitle": "Milton",
+          "icon": "media/view-icon.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "milton.show",
+        "title": "%command.show%",
+        "category": "Milton",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "milton.speak",
+        "title": "%command.speak%",
+        "category": "Milton",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "milton.openPanel",
+        "title": "%command.openPanel%",
+        "category": "Milton",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "milton.toggleGlobalTracking",
+        "title": "%command.toggleGlobalTracking%",
+        "category": "Milton",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "milton.reboot",
+        "title": "%command.reboot%",
+        "category": "Milton",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "milton.stopGlobalTracking",
+        "title": "%command.stopGlobalTracking%",
+        "category": "Milton",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "milton.startGlobalTracking",
+        "title": "%command.startGlobalTracking%",
+        "category": "Milton",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "milton.power",
+        "title": "%command.power%",
+        "category": "Milton"
+      },
+      {
+        "command": "milton.powerOff",
+        "title": "%command.powerOff%",
+        "category": "Milton",
+        "icon": "$(stop-circle)"
+      },
+      {
+        "command": "milton.powerOn",
+        "title": "%command.powerOn%",
+        "category": "Milton",
+        "icon": "$(play-circle)"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "milton.stopGlobalTracking",
+          "when": "false"
+        },
+        {
+          "command": "milton.startGlobalTracking",
+          "when": "false"
+        },
+        {
+          "command": "milton.powerOff",
+          "when": "false"
+        },
+        {
+          "command": "milton.powerOn",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "milton.speak",
+          "when": "view == milton.terminal",
+          "group": "navigation@1"
+        },
+        {
+          "command": "milton.stopGlobalTracking",
+          "when": "view == milton.terminal && milton.tracking",
+          "group": "navigation@2"
+        },
+        {
+          "command": "milton.startGlobalTracking",
+          "when": "view == milton.terminal && !milton.tracking",
+          "group": "navigation@2"
+        },
+        {
+          "command": "milton.powerOff",
+          "when": "view == milton.terminal && !milton.poweredOff",
+          "group": "navigation@3"
+        },
+        {
+          "command": "milton.powerOn",
+          "when": "view == milton.terminal && milton.poweredOff",
+          "group": "navigation@3"
+        },
+        {
+          "command": "milton.openPanel",
+          "when": "view == milton.terminal",
+          "group": "milton@1"
+        },
+        {
+          "command": "milton.reboot",
+          "when": "view == milton.terminal",
+          "group": "milton@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Milton",
+      "properties": {
+        "milton.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "es"
+          ],
+          "enumDescriptions": [
+            "%config.language.auto%",
+            "English",
+            "Español"
+          ],
+          "default": "auto",
+          "description": "%config.language%"
+        },
+        "milton.chattiness": {
+          "type": "string",
+          "enum": [
+            "mute",
+            "quiet",
+            "normal",
+            "chatty"
+          ],
+          "enumDescriptions": [
+            "%config.chattiness.mute%",
+            "%config.chattiness.quiet%",
+            "%config.chattiness.normal%",
+            "%config.chattiness.chatty%"
+          ],
+          "default": "normal",
+          "description": "%config.chattiness%"
+        },
+        "milton.phosphor": {
+          "type": "string",
+          "enum": [
+            "cream",
+            "green",
+            "amber",
+            "blue"
+          ],
+          "default": "cream",
+          "description": "%config.phosphor%",
+          "enumDescriptions": [
+            "%config.phosphor.cream%",
+            "%config.phosphor.green%",
+            "%config.phosphor.amber%",
+            "%config.phosphor.blue%"
+          ]
+        },
+        "milton.caseColor": {
+          "type": "string",
+          "enum": [
+            "classic",
+            "blue",
+            "gold",
+            "black"
+          ],
+          "enumDescriptions": [
+            "%config.caseColor.classic%",
+            "%config.caseColor.blue%",
+            "%config.caseColor.gold%",
+            "%config.caseColor.black%"
+          ],
+          "default": "classic",
+          "description": "%config.caseColor%"
+        },
+        "milton.eyeStyle": {
+          "type": "string",
+          "enum": [
+            "ascii",
+            "human",
+            "serpent"
+          ],
+          "enumDescriptions": [
+            "%config.eyeStyle.ascii%",
+            "%config.eyeStyle.human%",
+            "%config.eyeStyle.serpent%"
+          ],
+          "default": "ascii",
+          "description": "%config.eyeStyle%"
+        },
+        "milton.crtEffects": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.crtEffects%"
+        },
+        "milton.showCaption": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.showCaption%"
+        },
+        "milton.followEditor": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.followEditor%"
+        },
+        "milton.globalMouseTracking": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "markdownDescription": "%config.globalMouseTracking%"
+        },
+        "milton.sleepAfterMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "description": "%config.sleepAfterMinutes%"
+        },
+        "milton.sleepForMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "description": "%config.sleepForMinutes%"
+        },
+        "milton.gameQuotes": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.gameQuotes%"
+        },
+        "milton.sound": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.sound%"
+        },
+        "milton.soundVolume": {
+          "type": "number",
+          "default": 18,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "%config.soundVolume%"
+        },
+        "milton.typingVolume": {
+          "type": "number",
+          "default": 100,
+          "minimum": 0,
+          "maximum": 200,
+          "description": "%config.typingVolume%"
+        },
+        "milton.movementVolume": {
+          "type": "number",
+          "default": 100,
+          "minimum": 0,
+          "maximum": 200,
+          "description": "%config.movementVolume%"
+        },
+        "milton.gameSounds": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.gameSounds%"
+        },
+        "milton.soundFiles": {
+          "type": "object",
+          "default": {},
+          "scope": "machine",
+          "additionalProperties": false,
+          "properties": {
+            "powerOn": {
+              "type": "string",
+              "description": "%config.soundFiles.powerOn%"
+            },
+            "powerOff": {
+              "type": "string",
+              "description": "%config.soundFiles.powerOff%"
+            },
+            "move": {
+              "type": "string",
+              "description": "%config.soundFiles.move%"
+            },
+            "key": {
+              "type": "string",
+              "description": "%config.soundFiles.key%"
+            }
+          },
+          "markdownDescription": "%config.soundFiles%"
+        }
+      }
+    }
+  }
+}
