@@ -17,7 +17,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { launch, sleep } = require('./chrome');
 
-const PORT = Number(process.env.MILTON_BENCH_PORT) || 9338;
+const PORT = Number(process.env.MILTON_BENCH_PORT) || 0; // 0: one picked at random
 const full = process.argv.includes('--json');
 
 (async () => {

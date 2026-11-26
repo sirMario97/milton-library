@@ -37,7 +37,7 @@ const outDir = path.join(root, 'media', 'sounds', set);
 const picture = process.argv[3] || '';
 // parameters for the page, as in its address: "only=prompt&ptop=3600"
 const query = process.argv[4] ? '?' + process.argv[4] : '';
-const DEVTOOLS = Number(process.env.MILTON_SOUNDS_PORT) || 9336;
+const DEVTOOLS = Number(process.env.MILTON_SOUNDS_PORT) || 0; // 0: one picked at random
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.wav': 'audio/wav' };
 
 const server = http.createServer((req, res) => {

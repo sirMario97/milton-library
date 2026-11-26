@@ -6,10 +6,17 @@
  * WebSocket built into Node 22 and into VS Code's own runtime.
  *
  * Chrome is looked for in the usual places; set CHROME to point at another.
+ *
+ * The DevTools port is the way in to that browser, so it is kept narrow: on
+ * this machine only, on a port picked at random for each run, and without
+ * --remote-allow-origins, so that Chrome turns away any page in another
+ * browser that tries to connect (a page always says where it comes from;
+ * these scripts do not).
  */
 
 const { spawn } = require('child_process');
 const fs = require('fs');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 
@@ -27,6 +34,18 @@ function findChrome() {
     '/usr/bin/chromium-browser',
   ];
   return candidates.find((file) => file && fs.existsSync(file));
+}
+
+/** A port on this machine that nothing is listening on. */
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.on('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
 }
 
 /** A DevTools session: send(method, params) resolves with the result. */
@@ -75,14 +94,15 @@ function connect(url) {
 
 /**
  * Start a headless Chrome and connect to its page.
- * @param {{port: number, width?: number, height?: number}} options the DevTools port (local only) and the window size
+ * @param {{port?: number, width?: number, height?: number}} [options] the window size, and the DevTools port if it must be a particular one
  * @returns {Promise<{session: Awaited<ReturnType<typeof connect>>, close: () => Promise<void>}>}
  */
-async function launch({ port, width = 1800, height = 1000 }) {
+async function launch({ port, width = 1800, height = 1000 } = {}) {
+  port = port || (await freePort());
   const chromePath = findChrome();
   if (!chromePath) throw new Error('No Chrome found; set CHROME to its path.');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'milton-chrome-'));
-  const args = ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=' + port, '--remote-allow-origins=*', '--user-data-dir=' + profile, '--window-size=' + width + ',' + height, 'about:blank'];
+  const args = ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--window-size=' + width + ',' + height, 'about:blank'];
   const chrome = spawn(chromePath, args, { stdio: 'ignore' });
   const close = async () => {
     chrome.kill();
@@ -115,4 +135,4 @@ async function launch({ port, width = 1800, height = 1000 }) {
   }
 }
 
-module.exports = { findChrome, launch, sleep };
+module.exports = { findChrome, freePort, launch, sleep };

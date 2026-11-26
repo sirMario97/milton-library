@@ -15,16 +15,19 @@
  *
  * A window opens for a minute or two and Milton's sounds are played out
  * loud. Some checks move the mouse inside that window over the DevTools
- * protocol, on a local port (MILTON_CDP_PORT, default 9333).
+ * protocol. That port is a way in to the window, and through it to this
+ * machine, so it is kept narrow: local, picked at random for each run
+ * (unless MILTON_CDP_PORT names one), and without --remote-allow-origins,
+ * so that a page in a browser cannot connect to it.
  */
 
 const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { freePort } = require('../harness/chrome');
 
 const root = path.resolve(__dirname, '..', '..');
-const PORT = Number(process.env.MILTON_CDP_PORT) || 9333;
 const TIMEOUT_MS = 10 * 60 * 1000;
 
 function findVsCode() {
@@ -47,6 +50,13 @@ if (!exe) {
   process.exit(1);
 }
 
+run().catch((err) => {
+  console.error(String((err && err.stack) || err));
+  process.exit(1);
+});
+
+async function run() {
+const PORT = Number(process.env.MILTON_CDP_PORT) || (await freePort());
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'milton-vscode-'));
 const workspace = path.join(scratch, 'workspace');
 const out = path.join(scratch, 'results.json');
@@ -58,7 +68,6 @@ delete env.ELECTRON_RUN_AS_NODE;
 
 const args = [
   '--remote-debugging-port=' + PORT,
-  '--remote-allow-origins=*',
   '--extensionDevelopmentPath=' + root,
   '--extensionTestsPath=' + path.join(root, 'test', 'integration', 'index.js'),
   '--user-data-dir=' + path.join(scratch, 'data'),
@@ -101,3 +110,4 @@ code.on('exit', (status) => {
   }
   process.exit(failed ? 1 : 0);
 });
+}

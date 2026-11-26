@@ -27,7 +27,7 @@ if (!page || !picture) {
   console.error('usage: shoot.js <page[?query]> <picture.png> [width height [scale]]');
   process.exit(1);
 }
-const PORT = Number(process.env.MILTON_SHOOT_PORT) || 9337;
+const PORT = Number(process.env.MILTON_SHOOT_PORT) || 0; // 0: one picked at random
 const scale = Number(s) || 1;
 
 (async () => {
