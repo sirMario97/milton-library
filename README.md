@@ -158,7 +158,7 @@ Node 22 is enough; without Node, VS Code's own runtime will do. The layout of th
 - Everything else (code, artwork, typeface, the sounds in `media/sounds/synth/` and the rest of the text) is original to this project.
 - It is a free fan project, with no commercial relationship with Croteam or Devolver Digital and without their endorsement.
 
-None of the quoted lines or sounds has Croteam's approval yet. It has to be asked for before the extension is published; if it is not given, they come out (see the checklist in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#before-publishing)).
+None of the quoted lines or sounds has Croteam's approval yet. It has to be asked for before the extension is published on the Marketplace; if it is not given, they come out (see the checklist in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#before-publishing-on-the-marketplace)).
 
 The same notice travels with the extension in [NOTICE.md](NOTICE.md). The research the project is based on, in Spanish, is in [docs/research/](docs/research/).
 

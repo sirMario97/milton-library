@@ -5,6 +5,7 @@
   "version": "0.2.0",
   "icon": "media/icon.png",
   "private": true,
+  "publisher": "sirMario97",
   "license": "MIT",
   "author": {
     "name": "Mario Muro",

@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+In beta: `0.2.0-beta.1` is the first build handed out, as a `.vsix` on the Releases page.
+
 ### Added
 
 - **Whole-screen mouse tracking, on by default**, with helper processes for Windows, macOS and Linux (the last two untested). The eye button stops it.

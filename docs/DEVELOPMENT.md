@@ -8,7 +8,8 @@ Everything is plain JavaScript. There is no build step and there are no dependen
 - [Sounds](#sounds)
 - [Adding things](#adding-things)
 - [Why he does not grow while a corner is dragged](#why-he-does-not-grow-while-a-corner-is-dragged)
-- [Before publishing](#before-publishing)
+- [Releasing](#releasing)
+- [Before publishing on the Marketplace](#before-publishing-on-the-marketplace)
 
 ## Layout
 
@@ -135,11 +136,29 @@ When the corner of a pane is dragged, VS Code lays it out twice for every move o
 
 For the same reason, while an edge is being dragged the picture he already has is only stretched, and he is drawn afresh once when the size holds still.
 
-## Before publishing
+## Releasing
 
-Packaging needs Node.js (`npx @vscode/vsce package`). Before that:
+A release is a `.vsix` file attached to an entry of the repository's Releases page; people install it with **Install from VSIX…**. GitHub makes it (`.github/workflows/release.yml`) when a tag that starts with `v` is pushed:
 
-- add a `publisher` to `package.json` and remove `"private": true`;
+```bash
+git tag v0.2.0-beta.1
+git push origin v0.2.0-beta.1
+```
+
+- The tag must be the `version` in `package.json`, or that version with a suffix: `v0.2.0`, `v0.2.0-beta.1`, `v0.2.0-rc.1`. Anything else is refused. The version itself stays plain (`0.2.0`): the Marketplace does not take suffixes, so the suffix lives in the tag and in the name of the file.
+- A tag with a hyphen in it makes a pre-release.
+- The unit tests run first. Then the extension is packaged with `@vscode/vsce`, in a job that can only read the repository; a second job, which runs nothing from outside, creates the release.
+- What goes into the package is everything `.vscodeignore` does not leave out: the code, `media/`, the README, the changelog, the licence and the notice.
+
+For a new version: change `version` in `package.json`, give `CHANGELOG.md` its section, commit, push, and then tag.
+
+While the repository is private, the pictures of the README do not show on the extension's page inside VS Code: that page only loads pictures over HTTPS, and GitHub does not hand a private repository's files to it. They show on GitHub.
+
+## Before publishing on the Marketplace
+
+The releases above reach only those who can see the repository. Publishing on the Marketplace is for everybody, and before it:
+
+- register the publisher `sirMario97` there, or change `publisher` in `package.json` to the one that is registered, and remove `"private": true`;
 - ask Croteam for its approval of the quoted lines, or take them out (`src/quotes.js`, and `SEALED` in `src/hidden.js`);
 - ask for it for the sounds taken from the game too, or take them out: deleting `media/sounds/game/` is enough, and Milton then uses the synthesised ones;
 - try the helper processes on macOS and Linux;
