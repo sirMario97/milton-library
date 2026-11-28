@@ -60,6 +60,10 @@ const CHATTINESS = {
   chatty: { odds: 1.8, gap: 45 },
 };
 
+/**
+ * Decides whether something that happened is worth a remark, picks the line,
+ * and keeps the counters he quotes back at the user ("Checking user.prof...").
+ */
 class Brain {
   /**
    * @param {object} opts
@@ -93,6 +97,7 @@ class Brain {
     this.profile = Object.assign({ sessions: 0, pokes: 0, todos: 0, errorSaves: 0 }, this.memory.get('milton.profile', {}));
   }
 
+  /** Apply the settings that concern what he says: the language, how often, and whether lines from the game may come up. */
   configure({ language, chattiness, gameQuotes }) {
     if (language && LINES[language] && language !== this.language) {
       this.language = language;

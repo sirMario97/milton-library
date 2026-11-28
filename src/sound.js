@@ -257,6 +257,7 @@ class Helper {
     return this.failures < 3;
   }
 
+  /** Start the process if it is not running. Says whether it is there to be used. */
   start() {
     if (this.child) return true;
     let child;
@@ -339,10 +340,12 @@ class Helper {
     return this.send('P' + Buffer.from(file, 'utf8').toString('base64'));
   }
 
+  /** Cut short what it is playing. */
   silence() {
     if (this.child) this.send('S');
   }
 
+  /** Let the process go. Whoever was waiting for an answer from it gets none. */
   stop() {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = null;
@@ -359,6 +362,10 @@ class Helper {
   }
 }
 
+/**
+ * Plays his sounds through the operating system: which file, how loud, on
+ * which of his two voices, and what gives way to what.
+ */
 class SoundPlayer {
   /**
    * @param {object} opts
@@ -402,6 +409,7 @@ class SoundPlayer {
     return this.busy.rank >= rank && Date.now() < this.busy.until;
   }
 
+  /** Keep a record of what was just played. */
   note(entry) {
     this.last = entry;
     this.lasts[entry.name] = entry;
@@ -623,6 +631,7 @@ class SoundPlayer {
     });
   }
 
+  /** Kill the player process of one voice, on the systems where each sound starts its own. */
   stopChild(channel) {
     const child = this.children[channel];
     this.children[channel] = null;
@@ -662,6 +671,7 @@ class SoundPlayer {
     for (const helper of Object.values(this.helpers)) helper.stop();
   }
 
+  /** The extension is stopping: silence, and no process left behind. */
   dispose() {
     this.typingAsk++;
     this.stopChild('voice');
@@ -670,6 +680,7 @@ class SoundPlayer {
   }
 }
 
+/** Is there a file at this path? */
 function exists(file) {
   return fs.promises.access(file).then(
     () => true,

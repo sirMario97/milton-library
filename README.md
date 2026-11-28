@@ -10,7 +10,17 @@ It is a fan project inspired by the **Milton Library Assistant** from *The Talos
 
 > **Unofficial.** Not affiliated with, endorsed by or sponsored by Croteam or Devolver Digital. *The Talos Principle*, the character of Milton and the game's text are the work of **Croteam** and belong to their owners; the author of this extension holds no rights to them. The artwork and nearly all of the text here are original. There are two exceptions, and both can be switched off: a few short quoted lines (24 from the game and one from another Croteam game) and seven short sounds cut from recordings of the game. See [Credits and rights](#credits-and-rights).
 
-**Status:** version 0.2.0, not yet published. Developed and tested on Windows. The helpers for macOS and Linux are written but have not been tried on either.
+**Status:** beta. Developed and tested on Windows; on macOS and Linux it has not been tried yet (see [Known limitations](#known-limitations)). If you are trying it out, [what you notice](#feedback) is welcome.
+
+- [What it does](#what-it-does)
+- [Installing it](#installing-it)
+- [The first minutes](#the-first-minutes)
+- [Commands](#commands) and [Settings](#settings)
+- [Known limitations](#known-limitations)
+- [Feedback](#feedback)
+- [Privacy](#privacy)
+- [Development](#development)
+- [Credits and rights](#credits-and-rights) and [License](#license)
 
 ## What it does
 
@@ -31,24 +41,33 @@ It is a fan project inspired by the **Milton Library Assistant** from *The Talos
 
 How he divides his attention, how he finds the text cursor, what each sound is, how often he speaks and how the ranks work are described in [docs/BEHAVIOUR.md](docs/BEHAVIOUR.md).
 
-## Running it
+## Installing it
 
-The extension is not on the Marketplace yet. It runs from this folder; there is nothing to build and no dependencies to install.
+The extension is not on the Marketplace. It comes as a file, `milton-library-<version>.vsix`, attached to each entry of the [Releases](https://github.com/sirMario97/Milton-Libary-Extension/releases) page. It needs VS Code 1.85 or later and nothing else.
 
-1. Open this folder in VS Code (`File > Open Folder`), so that `package.json` is at the root.
-2. Press `F5`, or go to **Run and Debug** (`Ctrl+Shift+D`), choose **Run Milton** and press the green triangle.
-3. **A second window** opens, titled `[Extension Development Host]`. Milton lives in that window, not in the first one.
-4. The first time, the **Milton** panel opens by itself in the Explorer of that window. If you do not see it, click **👁 Milton** in the status bar (bottom right) or run **Milton: Show Terminal** from the Command Palette (`Ctrl+Shift+P`).
+1. Download the `.vsix` file of the latest release.
+2. In VS Code open the **Extensions** view (`Ctrl+Shift+X`), click the **…** at its top right and choose **Install from VSIX…**. Pick the file.
+3. Milton's panel opens by itself in the Explorer. If you do not see it, click **👁 Milton** in the status bar (bottom right).
 
-It can also be started from a terminal, without `F5`:
+From a terminal it is one line:
 
 ```bash
-code --extensionDevelopmentPath="<path to this folder>"
+code --install-extension milton-library-<version>.vsix
 ```
 
-If the second window was already open when the code changed, reload it to see the changes: `Ctrl+R` inside it, or **Developer: Reload Window**.
+A newer version is installed the same way, over the old one. To remove it, find **Milton Library** in the Extensions view and choose **Uninstall**.
 
-The panel can be dragged to the secondary sidebar or to the bottom panel. If something looks wrong, **View > Output** and the **Milton** channel show what the extension is doing, including what he says and why.
+To run it from the source instead, see [Development](#development).
+
+## The first minutes
+
+- **Where he is.** In a panel called **Milton**, at the bottom of the Explorer. It can be made taller or shorter by dragging its top edge, and dragged to the secondary sidebar or to the bottom panel. **Milton: Open in Editor Area** shows a large one in a tab.
+- **He starts up, greets you and looks around.** His eye follows the mouse and, while you type, the text cursor.
+- **A notification about the mouse.** To follow the mouse outside his own panel he runs a small helper that reads the position of the pointer and nothing else. The first time, a notification says so and offers **Stop following**. The eye button in the header of his panel does the same at any time.
+- **Click him** and he says something. Click the blue light on his case to switch him off, and anywhere on him to switch him back on.
+- **Too loud, or too talkative?** `milton.soundVolume` (or `milton.sound` to silence him) and `milton.chattiness`, in the [settings](#settings).
+- **Hiding his panel switches his screen off**, and showing it again switches it on, each with its sound.
+- **If something looks wrong**, **View > Output** and the **Milton** channel show what the extension is doing, including what he says and why.
 
 ## Commands
 
@@ -91,6 +110,22 @@ The certification, the case colours and `user.prof` are also in the **…** menu
 
 When VS Code is set to reduce motion, Milton does not glitch and does not animate his text.
 
+## Known limitations
+
+- **macOS and Linux are untried.** The helper that reads the mouse pointer and the programs that play his sounds are written for both (`osascript` and `afplay` on macOS; `python3` with X11 and `paplay`, `pw-play` or `aplay` on Linux), but so far they have only been read, never run. If one of them cannot start, Milton says so once and carries on without it.
+- **Linux under Wayland.** The pointer can only be followed while it is over VS Code or another X11 window.
+- **Where the text cursor is.** VS Code does not tell extensions, so Milton works it out, to within about 20 pixels. With word wrap on, with very long lines or with several columns of editors he does less well ([details](docs/BEHAVIOUR.md#how-he-knows-where-the-text-cursor-is)).
+- **Every way of hiding his panel sounds the same.** VS Code only says that the panel is no longer visible, not why, so he is heard switching off whether its section is collapsed, the sidebar hidden or another view brought to the front.
+- **English and Spanish only.**
+
+## Feedback
+
+This is a beta: what does not work, what looks or sounds wrong, and what gets on your nerves are all worth knowing. Open an [issue](https://github.com/sirMario97/Milton-Libary-Extension/issues) and say:
+
+- your system and your version of VS Code (**Help > About**);
+- what you did, what you expected and what happened;
+- what the **Milton** channel of **View > Output** says, if it says anything about it.
+
 ## Privacy
 
 The extension sends nothing anywhere. It watches editor events (saves, error counts, the cursor position, tasks, the terminal, debugging) only to decide what to say and where to look, and keeps a few counters, your rank and your answers to the certification in VS Code's local storage. If you use Settings Sync, the rank and the answers travel with your other settings to your other machines; the counters do not.
@@ -104,7 +139,7 @@ Switched off, Milton runs none of them. The first time the pointer helper starts
 
 ## Development
 
-Plain JavaScript, no build step, no dependencies.
+Plain JavaScript, no build step, no dependencies. To run it from the source, open this folder in VS Code and press `F5`: a second window opens, titled `[Extension Development Host]`, and Milton lives in that one. After a change to the code, `Ctrl+R` in that window reloads it.
 
 ```bash
 npm test                  # logic, with a stand-in for VS Code

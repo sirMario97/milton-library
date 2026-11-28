@@ -1,5 +1,18 @@
 'use strict';
 
+/*
+ * The side of Milton that VS Code can see. The controller owns the panels he
+ * is shown in, his commands and his settings, and passes messages between
+ * his page (media/milton.js) and the parts that decide things:
+ *
+ *   brain.js          whether he speaks, and what he says
+ *   observer.js       what is going on in the editor
+ *   standing.js       who the user is to him: the rank
+ *   certification.js  the questions that change it
+ *   pointer.js        the helper process that reads the mouse pointer
+ *   sound.js          the helper processes that play his sounds
+ */
+
 const os = require('os');
 const path = require('path');
 const vscode = require('vscode');
@@ -134,6 +147,7 @@ class MiltonController {
     );
   }
 
+  /** Stop everything he started: timers, helper processes, listeners. */
   dispose() {
     this.disposed = true; // VS Code is closing, or the extension is being stopped: no parting sounds
     if (this.pointerStopTimer) clearTimeout(this.pointerStopTimer);
@@ -194,6 +208,7 @@ class MiltonController {
     };
   }
 
+  /** Read the settings again and act on them. Called at the start and whenever one of his settings changes. */
   applySettings() {
     const s = this.settings();
     this.brain.configure({ language: s.language, chattiness: s.chattiness, gameQuotes: s.gameQuotes });
@@ -376,6 +391,7 @@ class MiltonController {
     view.onDidDispose(() => this.detach(surface));
   }
 
+  /** Show another Milton in a tab of the editor area. */
   openPanel() {
     const panel = vscode.window.createWebviewPanel('milton.panel', t('panel.title'), { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
     const surface = this.attach(panel.webview, () => panel.visible, 'panel');
@@ -384,6 +400,12 @@ class MiltonController {
     return panel;
   }
 
+  /**
+   * Give a webview his page and start listening to it.
+   * @param {vscode.Webview} webview
+   * @param {() => boolean} visible is it on screen right now?
+   * @param {'view' | 'panel'} kind where it lives: the sidebar view, or a tab in the editor area
+   */
   attach(webview, visible, kind) {
     webview.options = {
       enableScripts: true,
@@ -404,6 +426,7 @@ class MiltonController {
     this.onVisibility();
   }
 
+  /** Is at least one Milton loaded and on screen? */
   anyVisible() {
     for (const surface of this.surfaces) {
       if (surface.ready && surface.visible()) return true;
@@ -517,6 +540,7 @@ class MiltonController {
     this.whenSeen(() => this.speak({ event: 'profile', text: this.certification.text().erased, mood: 'neutral' }));
   }
 
+  /** Start him again from the top, switching him on if he was off. */
   reboot() {
     if (this.poweredOff) return this.setPower(true);
     this.bootAll();
@@ -533,6 +557,11 @@ class MiltonController {
     if (any) this.playSound('powerOn');
   }
 
+  /**
+   * Tell one Milton to switch its screen on.
+   * @param {object} surface
+   * @param {boolean} full with the start-up text and a greeting, as at the start of a session; otherwise just the picture coming on
+   */
   boot(surface, full) {
     const greeting = full ? this.brain.greeting() : this.brain.consider('resume');
     surface.webview.postMessage({
@@ -575,6 +604,7 @@ class MiltonController {
     this.pushConfig();
   }
 
+  /** Something the page of one Milton has to say: it has loaded, it was clicked, an answer was picked, its eye moved... */
   onMessage(surface, message) {
     if (!message || typeof message.type !== 'string') return;
     switch (message.type) {
@@ -668,6 +698,7 @@ class MiltonController {
 
   /* ----------------------------------------------- whole-screen tracking */
 
+  /** Start or stop the helper that reads the pointer, to match the setting, the power switch and whether anybody is in sight. */
   syncPointer() {
     const wanted = this.settings().globalMouseTracking && PointerTracker.supported && !this.poweredOff;
     if (wanted && this.anyVisible()) {
@@ -687,6 +718,7 @@ class MiltonController {
     }
   }
 
+  /** Stop the helper that reads the pointer, and tell every Milton that it is gone. */
   stopPointer() {
     if (this.pointerStopTimer) {
       clearTimeout(this.pointerStopTimer);
@@ -698,6 +730,7 @@ class MiltonController {
     }
   }
 
+  /** The pointer helper started, stopped or failed. A failure is reported to the user, once. */
   onPointerState(state, detail) {
     this.log.info('pointer helper ' + state + (detail ? ': ' + detail : ''));
     this.pushConfig(); // the eye needs to know whether it can see the whole screen

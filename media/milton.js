@@ -32,6 +32,7 @@
   /** Pack a colour the way a little-endian Uint32 view of ImageData wants it. */
   const rgba = (r, g, b, a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
 
+  /** A small seeded random number generator (mulberry32), so that a test can replay the same behaviour. */
   function mulberry32(seed) {
     let a = seed >>> 0;
     return function () {
@@ -43,6 +44,7 @@
     };
   }
 
+  /** The middle value of a list of numbers. */
   function median(values) {
     const s = values.slice().sort((p, q) => p - q);
     const m = s.length >> 1;
@@ -440,6 +442,7 @@
 
   const CORNERS = [[], [1], [2, 1], [3, 1, 1], [4, 2, 1, 1]];
 
+  /** Drawing primitives over a W x H buffer of colours: rectangles, rounded boxes, single pixels and text. */
   function painter(buf, W, H) {
     function rect(x, y, w, h, c) {
       const x0 = Math.max(0, x);
@@ -475,6 +478,11 @@
     return { rect, round, set, text };
   }
 
+  /**
+   * Paint the terminal's case for a layout: body, tube well, badge and light,
+   * keyboard deck and pedestal, in the colours of the case chosen. Returns the
+   * picture, which is used again until the layout changes.
+   */
   function paintCase(g) {
     const buf = new Uint32Array(g.W * g.H);
     const p = painter(buf, g.W, g.H);
@@ -633,6 +641,7 @@
     }
   }
 
+  /** Work out the layout for the panel as it is now, repaint the case and size the canvases. */
   function layout() {
     needsLayout = false;
     settleAt = Infinity;
@@ -753,6 +762,7 @@
     return back;
   }
 
+  /** Mark a side as unreliable for a while if it has just come back while the other side was changing. */
   function suspectAxis(a, back, other) {
     // Only a corner drag does this, and a corner drag moves the other side
     // too. (Without that, a hand that wavers by a pixel would be suspect.)
@@ -1033,6 +1043,7 @@
     return { x: idle.x, y: idle.y };
   }
 
+  /** Where his eye should point this frame: nowhere when asleep, at what is going on, or wherever he likes. */
   function chooseGaze() {
     if (asleep) return { x: 0, y: 0.35 };
     updateAttention();
@@ -1049,6 +1060,7 @@
     if (asleep) wake();
   }
 
+  /** Doze off: the lids come down, and from now on he makes no sound. */
   function fallAsleep() {
     if (asleep || boot.phase !== 'done' || menu.open) return;
     endLeak();
@@ -1073,6 +1085,7 @@
     post({ type: 'woke', napped: T - fellAsleepAt, self: !!self });
   }
 
+  /** The mouse moved over the panel. */
   function onPointerMove(e) {
     if (menu.open && !menu.echo) {
       const over = menuHit(e);
@@ -1089,6 +1102,7 @@
     signOfLife();
   }
 
+  /** The mouse left the panel: remember through which edge, so that his eye can go on looking that way. */
   function onPointerLeave(e) {
     if (!ptr.inside) return;
     ptr.inside = false;
@@ -1143,6 +1157,7 @@
     }
   }
 
+  /** Merge something into what VS Code keeps for this page from one load to the next. */
   function writeState(part) {
     try {
       if (vscodeApi && vscodeApi.setState) vscodeApi.setState(Object.assign({}, readState(), part));
@@ -1158,6 +1173,7 @@
     return [w, h, de.clientWidth, de.clientHeight].join(',');
   }
 
+  /** Keep our place in the window for the next load (at most every two seconds). */
   function rememberGeometry() {
     if (T - geo.savedAt < 2) return;
     geo.savedAt = T;
@@ -1243,6 +1259,7 @@
     far.rough = true;
   }
 
+  /** Keep the mapping from the helper's units to ours for the next load. */
   function rememberCalibration() {
     if (!far.scaleKnown || T - far.savedAt < 2) return;
     far.savedAt = T;
@@ -1262,6 +1279,11 @@
     far.winY = y;
   }
 
+  /**
+   * The pointer is over the panel, where its position is known both as the helper
+   * reports it (hx, hy) and as the page sees it (cx, cy): use the pair to learn
+   * how the first maps onto the second, scale and offset.
+   */
   function calibrate(hx, hy, cx, cy) {
     if (!far.scaleKnown) far.a = assumedScale();
     if (far.ready && far.scaleKnown) {
@@ -1321,6 +1343,7 @@
     rememberCalibration();
   }
 
+  /** Forget everything learned about the helper's positions (it was stopped). */
   function resetFar() {
     far.seen = false;
     far.ready = false;
@@ -1362,6 +1385,7 @@
   /** Seconds until the first blink after his eye opens: not at once, the opening was a gesture already. */
   const firstBlink = () => BLINK.every[0] * (0.4 + 0.6 * rng());
 
+  /** The expression his eye is settling into right now. */
   function currentMood() {
     if (eye.moodName && T < eye.moodUntil) return MOODS[eye.moodName];
     // getting sleepy: the lid starts to droop before he dozes off
@@ -1369,6 +1393,10 @@
     return MOODS[eye.baseMood] || MOODS.neutral;
   }
 
+  /**
+   * Start a blink, unless one is under way or his eye is not on the glass.
+   * @param {number} [hold] seconds to keep the lids shut
+   */
   function blinkNow(hold) {
     if (blink.phase !== 'idle') return;
     if (leak.closing || menu.open) return; // his eye is not on the glass: a blink nobody can see would still be heard
@@ -1378,6 +1406,7 @@
     if (eye.awake > 0.5) gesture('blink');
   }
 
+  /** Move the lids through a blink, and start the next one when it is due. */
   function updateBlink(dt) {
     const b = blink;
     if (b.phase === 'held') return; // lids pinned from outside (tests)
@@ -1410,6 +1439,7 @@
     }
   }
 
+  /** One step of his eye: where it looks, its expression, its lids, and whether it is time to sleep or to wake. */
   function updateEye(dt) {
     const goal = chooseGaze();
     // A big jump of attention sometimes comes with a blink, unless he has
@@ -1452,6 +1482,7 @@
     if (captionEl) captionEl.textContent = text;
   }
 
+  /** Wrap a text for the speech area and cut it into pages of as many lines as fit. */
   function paginate(text) {
     const lines = Font.wrap(text, L.cols);
     const pages = [];
@@ -1461,6 +1492,11 @@
 
   const pageLength = (page) => page.reduce((n, line) => n + Font.length(line), 0);
 
+  /**
+   * Have him say something: the text is typed out under his eye, a page at a time.
+   * @param {string} text
+   * @param {{mood?: string, moodSeconds?: number, cps?: number}} [opts]
+   */
   function say(text, opts) {
     opts = opts || {};
     text = String(text || '').trim();
@@ -1551,6 +1587,7 @@
     post({ type: 'typing', stop: true });
   }
 
+  /** One step of his speech: wait for the eye to move up, type, hold the page, then go on to the next or finish. */
   function updateSpeech(dt) {
     const s = speech;
     const want = s.phase !== 'none' && s.phase !== 'out' ? 1 : 0;
@@ -1595,6 +1632,7 @@
 
   let bootSource = [];
 
+  /** Wrap the start-up text for the width of the screen. */
   function wrapBootLines() {
     boot.lines = [];
     if (!L || !L.bootCols) return;
@@ -1693,6 +1731,7 @@
     announceTyping(at);
   }
 
+  /** One step of switching on or off: the picture opening, the start-up text, the eye opening; or the picture collapsing. */
   function updateBoot(dt) {
     const b = boot;
     switch (b.phase) {
@@ -1754,6 +1793,7 @@
     glitch.nextShuffle = 0;
   }
 
+  /** One step of the glitches: tear the picture while one lasts, and now and then start one. */
   function updateGlitch() {
     if (leak.closing && T >= leak.until) {
       // the block goes the way it came: the picture tears, and his eye is back
@@ -1912,6 +1952,7 @@
     lastSignature = '';
   }
 
+  /** Draw the block of the Archive that is showing through. */
   function drawLeak(lv) {
     const y0 = Math.max(3, (L.sh - leak.lines.length * LINE_H) >> 1);
     leak.lines.forEach((line, i) => {
@@ -1984,6 +2025,7 @@
     post({ type: 'menuShown', id: menu.id });
   }
 
+  /** Take the answers off the glass, whether they were up or still to come. */
   function closeMenu() {
     if (!menu.open && !menu.asked) return;
     menu.open = false;
@@ -2033,6 +2075,7 @@
   /** How many of its letters are typed in so far. */
   const echoed = () => menu.echo.at.filter((ms, k) => k < menu.echo.letters.length && ms / 1000 <= menu.echo.t).length;
 
+  /** One step of a question: put the answers up when he has finished asking, and type in the one picked. */
   function updateMenu(dt) {
     if (menu.asked && speech.phase === 'none' && boot.phase === 'done') openMenu();
     if (!menu.echo) return;
@@ -2061,6 +2104,7 @@
     return false;
   }
 
+  /** Draw the question and its answers, or the answer picked being typed in. */
   function drawMenu(lv) {
     const top = menuTop();
     const blinkOn = Math.floor(T * 2.2) % 2 === 0;
@@ -2140,6 +2184,11 @@
     return true;
   }
 
+  /**
+   * The eye as characters. Its shape (brow, lids, iris, pupil) is first worked
+   * out as brightness on the grid of pixels; then each cell of CELL_W x CELL_H
+   * gets the character of RAMP whose weight comes closest.
+   */
   function drawEyeAscii(lv) {
     const sw = L.sw;
     const sh = L.sh;
@@ -2255,6 +2304,7 @@
     }
   }
 
+  /** Draw his eye in the style chosen, and the z's that drift off it while he sleeps. */
   function drawEye(lv) {
     // The character eye is characters at every size; chooseLayout() sees to
     // it that there are enough of them.
@@ -2272,6 +2322,7 @@
     }
   }
 
+  /** The eye as plain pixel art, for the "human" and "serpent" styles: lids, iris, and a round pupil or a slit. */
   function drawEyeSmooth(lv) {
     const sw = L.sw;
     const sh = L.sh;
@@ -2379,6 +2430,7 @@
     }
   }
 
+  /** Draw what he is saying, as far as it has been typed, with the block cursor. */
   function drawSpeech(lv) {
     const s = speech;
     if (s.phase === 'none' || s.phase === 'wait' || !L.rows) return;
@@ -2406,6 +2458,7 @@
     }
   }
 
+  /** Draw the start-up text, scrolled so that the line being written is the last one. */
   function drawBootText(lv) {
     const b = boot;
     const rows = L.bootRows;
@@ -2484,6 +2537,7 @@
     }
   }
 
+  /** How bright the light on the case is: steady when he is on, flickering as he writes, slowly pulsing as he sleeps. */
   function ledLevel() {
     if (boot.phase === 'off') return 0;
     if (boot.phase === 'shutdown') return power > 0.5 ? 3 : 1;
@@ -2492,6 +2546,7 @@
     return 4;
   }
 
+  /** Paint the light on the case. */
   function drawLed(level) {
     const { W, led } = L;
     const k = LEVEL_T[level];
@@ -2505,6 +2560,7 @@
     }
   }
 
+  /** Draw one frame: the case, whatever is on the glass, the light, and the glow. */
   function render() {
     if (!L || !frame32) return;
     frame32.set(L.caseBuf);
@@ -2587,6 +2643,7 @@
 
   let lastFrame = 0;
   let running = false;
+  /** The real-time loop: one step of the simulation, at most every 22 ms. */
   function frame(now) {
     if (!running) return;
     const elapsed = now - lastFrame;
@@ -2617,6 +2674,7 @@
     if (before !== cfg.showCaption || L) needsLayout = true;
   }
 
+  /** A message from the extension host. */
   function onMessage(msg) {
     if (!msg || typeof msg.type !== 'string') return;
     switch (msg.type) {
@@ -2717,6 +2775,7 @@
     return 'case';
   }
 
+  /** He was clicked: on his light (the switch), on his eye, or anywhere else on the terminal. */
   function poke(target) {
     // The host owns the power state (there may be several Miltons on screen),
     // so the switch only asks.
@@ -2739,6 +2798,7 @@
     post({ type: 'poke', target });
   }
 
+  /** Find the page's elements, listen for events, and tell the host that the page is ready. */
   function init() {
     surfaceKind = (document.body && document.body.dataset.surface) || '';
     canvas = document.getElementById('crt');
@@ -2826,6 +2886,7 @@
     freeze() {
       running = false;
     },
+    /** Run the simulation for this many seconds, in steps of dt. */
     advance(seconds, dt) {
       dt = dt || 1 / 60;
       for (let t = 0; t < seconds - 1e-9; t += dt) step(dt);

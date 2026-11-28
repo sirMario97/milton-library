@@ -190,6 +190,11 @@ const TEXT = {
 
 const BY_ID = Object.fromEntries(QUESTIONS.map((q) => [q.id, q]));
 
+/**
+ * One application for the certification at a time: it offers the next part,
+ * asks its questions through the callbacks it is given, and changes the rank
+ * when the last one is answered.
+ */
 class Certification {
   /**
    * @param {object} o
@@ -236,6 +241,7 @@ class Certification {
     return pool[Math.min(pool.length - 1, Math.floor(this.random() * pool.length))];
   }
 
+  /** Put something on his screen to be answered, and start the clock on it. */
   put(id, text, options, mood, question) {
     this.pending = id;
     this.ask({ id, text, options, mood, question: question || text });
@@ -246,6 +252,7 @@ class Certification {
     }
   }
 
+  /** Stop the clock on the question that is up. */
   disarm() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
@@ -283,6 +290,7 @@ class Certification {
     return true;
   }
 
+  /** Start the part that comes next: choose its questions and ask the first. */
   begin() {
     const part = this.standing.next;
     const t = this.text();

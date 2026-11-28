@@ -133,6 +133,11 @@ function helperCommand(platform = process.platform, parentPid = process.pid) {
   return null;
 }
 
+/**
+ * Runs the helper process that reads where the mouse pointer is, and reports
+ * each new position. If the helper dies it is started again a few times; after
+ * that the failure is reported and nothing more is tried.
+ */
 class PointerTracker {
   /**
    * @param {(x: number, y: number) => void} onSample
@@ -148,6 +153,7 @@ class PointerTracker {
     this.buffer = '';
   }
 
+  /** Is there a helper for this system? */
   static get supported() {
     return helperCommand() !== null;
   }
@@ -170,6 +176,7 @@ class PointerTracker {
     return true;
   }
 
+  /** Stop following: the helper is killed, and any retry forgotten. */
   stop() {
     this.wanted = false;
     if (this.retryTimer) {
@@ -194,6 +201,7 @@ class PointerTracker {
     this.stop();
   }
 
+  /** Start the helper and read what it prints: a line "x,y" for each new position, and a dot now and then to show it is alive. */
   spawn() {
     const command = helperCommand();
     let child;
@@ -243,6 +251,7 @@ class PointerTracker {
     this.onState('running');
   }
 
+  /** The helper could not start, or died: try again a little later, or report the failure once that has happened too often. */
   fail(detail) {
     this.failures++;
     if (!this.wanted) return;

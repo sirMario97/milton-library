@@ -26,6 +26,12 @@ const CHAR_WIDTH_RATIO = process.platform === 'win32' ? 0.55 : 0.6;
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
+/**
+ * Watches what happens in the editor and turns it into two things: events for
+ * the Brain to remark on (a save with errors, a task that failed...) and hints
+ * for the eye about where to look. It works with positions and counts; of the
+ * text of a file it reads only the line being typed on, and keeps none of it.
+ */
 class Observer {
   /**
    * @param {object} opts
@@ -58,6 +64,7 @@ class Observer {
     this.metricsCache = new Map();
   }
 
+  /** Subscribe to everything worth noticing. */
   start() {
     const d = this.disposables;
     d.push(vscode.workspace.onDidSaveTextDocument((doc) => this.onSave(doc)));
@@ -116,6 +123,7 @@ class Observer {
     this.totalErrors = this.countErrors();
   }
 
+  /** Unsubscribe, and cancel what was pending. */
   dispose() {
     for (const item of this.disposables.splice(0)) item.dispose();
     for (const timer of this.timers) clearTimeout(timer);
@@ -123,6 +131,7 @@ class Observer {
     if (this.hintTimer) clearTimeout(this.hintTimer);
   }
 
+  /** Like setTimeout, but cancelled if the extension stops first. */
   later(ms, fn) {
     const timer = setTimeout(() => {
       this.timers.delete(timer);
@@ -131,6 +140,7 @@ class Observer {
     this.timers.add(timer);
   }
 
+  /** Note that the user did something just now. */
   activity() {
     const now = Date.now();
     // a long silence ends the "session" used for the long-session remark
@@ -160,6 +170,7 @@ class Observer {
 
   /* ----------------------------------------------------------- remarks */
 
+  /** A file was saved: with errors in it, with the errors of last time gone, or clean. */
   onSave(doc) {
     if (!EDITABLE_SCHEMES.has(doc.uri.scheme)) return;
     // The tab loses its "unsaved" dot: worth a glance, but not in the middle
@@ -185,6 +196,7 @@ class Observer {
     });
   }
 
+  /** Text changed: a sign of life, and now and then a large deletion, a large paste or a TODO being typed. */
   onEdit(e) {
     if (!e.contentChanges.length || !EDITABLE_SCHEMES.has(e.document.uri.scheme)) return;
     this.activity();
@@ -215,6 +227,7 @@ class Observer {
     }
   }
 
+  /** How many errors the whole workspace has right now. */
   countErrors() {
     let total = 0;
     for (const [, items] of vscode.languages.getDiagnostics()) {
@@ -223,6 +236,7 @@ class Observer {
     return total;
   }
 
+  /** The list of problems changed. It is looked at a moment later, because it changes in bursts. */
   onDiagnostics() {
     if (this.diagnosticsPending) return;
     this.diagnosticsPending = true;
@@ -242,12 +256,14 @@ class Observer {
     });
   }
 
+  /** Another editor came to the front. */
   onEditor(editor) {
     if (!editor || !EDITABLE_SCHEMES.has(editor.document.uri.scheme)) return;
     this.attend('editor', { u: this.columnCentre(editor), v: 0 }); // a tab changed
     this.brain.trigger('language', { lang: editor.document.languageId });
   }
 
+  /** A task or a build finished, well or badly. */
   onTaskEnd(e) {
     if (typeof e.exitCode !== 'number') return;
     this.attend('panel', { grab: true });
@@ -273,6 +289,7 @@ class Observer {
     this.place(editor, Math.max(0, (rows - 1) / 2), 40, rows);
   }
 
+  /** The window lost or regained the focus. Coming back after a while away gets a remark. */
   onWindowState(state) {
     if (!state.focused) {
       this.blurredAt = Date.now();
@@ -287,6 +304,7 @@ class Observer {
     this.activity();
   }
 
+  /** Every half minute, while the user is at work: the small hours, a long session, or a thought nobody asked for. */
   tick() {
     const now = Date.now();
     const active = now - this.lastActivity < 120000;
@@ -301,6 +319,7 @@ class Observer {
 
   /* -------------------------------------------------------- gaze hints */
 
+  /** The text cursor moved: tell the eye where it is. */
   onSelection(e) {
     this.activity();
     if (!this.settings().followEditor || !this.watching()) return;
@@ -311,6 +330,7 @@ class Observer {
     this.hint(e.textEditor, active);
   }
 
+  /** The mouse rests on a word in an editor: tell the eye where. */
   onHover(document, position) {
     if (!this.settings().followEditor || !this.watching()) return;
     const editor = vscode.window.visibleTextEditors.find((item) => item.document === document);
@@ -399,6 +419,7 @@ class Observer {
     this.place(editor, row, col, rows);
   }
 
+  /** Send the eye a spot in an editor, given as a row and a column of what is on screen. */
   place(editor, row, col, rows) {
     let groups = 1;
     for (const item of vscode.window.visibleTextEditors) groups = Math.max(groups, item.viewColumn || 1);
@@ -408,6 +429,7 @@ class Observer {
     this.queueHint(u, v, Object.assign({ row, col, rows, group, groups }, this.metrics(editor)));
   }
 
+  /** Hand a hint to the eye, no more often than it can use them. */
   queueHint(u, v, more) {
     this.pendingHint = Object.assign({ type: 'hint', u: clamp01(u), v: clamp01(v) }, more);
 
@@ -417,6 +439,7 @@ class Observer {
     else if (!this.hintTimer) this.hintTimer = setTimeout(() => this.flushHint(), wait);
   }
 
+  /** Send the hint that is waiting. */
   flushHint() {
     if (this.hintTimer) {
       clearTimeout(this.hintTimer);

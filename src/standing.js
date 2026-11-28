@@ -56,6 +56,7 @@ function daysBetween(from, to) {
 
 const fingerprint = (key) => crypto.createHash('sha256').update(String(key).replace(/\s+/g, '').toUpperCase()).digest('hex');
 
+/** The user's rank and what goes with it, kept in the extension's global state. */
 class Standing {
   /**
    * @param {{get: (key: string, fallback?: any) => any, update: (key: string, value: any) => any}} memory the extension's globalState
@@ -78,6 +79,7 @@ class Standing {
     return dayOf(new Date(this.now()));
   }
 
+  /** Write it down. */
   save() {
     return this.memory.update(KEY, this.state);
   }
@@ -137,6 +139,7 @@ class Standing {
     return this.state.declinedOn === this.today();
   }
 
+  /** The offer was turned down: it is not made again today. */
   decline() {
     this.state.declinedOn = this.today();
     this.save();

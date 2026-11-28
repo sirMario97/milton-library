@@ -185,6 +185,7 @@
 
   const MISSING = glyphs.get('�');
 
+  /** The bitmap of a character: its own, that of a look-alike, that of the letter without its accent, or a box. */
   function glyphFor(ch) {
     let g = glyphs.get(ch);
     if (g) return g;
