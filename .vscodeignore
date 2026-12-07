@@ -6,6 +6,9 @@ test/**
 bugs/**
 # the recordings the game sounds were cut from; only media/sounds/ is needed
 media/original recording/**
+# the author's own files, which are not in the repository either
+media/Demo presentation/**
+media/Evidencia de Licencia informal/**
 .editorconfig
 .gitattributes
 .gitignore
