@@ -159,9 +159,9 @@ While the repository is private, the pictures of the README do not show on the e
 The releases above reach only those who can see the repository. Publishing on the Marketplace is for everybody, and before it:
 
 - register the publisher `sirMario97` there, or change `publisher` in `package.json` to the one that is registered, and remove `"private": true`;
-- ask Croteam for its approval of the quoted lines, or take them out (`src/quotes.js`, and `SEALED` in `src/hidden.js`);
-- ask for it for the sounds taken from the game too, or take them out: deleting `media/sounds/game/` is enough, and Milton then uses the synthesised ones;
 - try the helper processes on macOS and Linux;
-- keep the notice that the project is unofficial, and keep it free.
+- keep the notice that the project is unofficial.
+
+**Keep it free.** Croteam's go-ahead for Milton's name, the quoted lines and the sounds taken from the game (see the README, "Credits and rights") came with one condition: that the extension is not monetised. No price, no paid unlocks, no ads, nothing given in exchange for money. The founder rank is given away for that reason, and has to stay that way. Should any of Croteam's material ever have to come out: the quoted lines are `src/quotes.js` and `SEALED` in `src/hidden.js`, and deleting `media/sounds/game/` leaves Milton with the synthesised sounds.
 
 `docs/research/talos-principle-and-milton.es.md` (in Spanish) gathers the research the project is based on, with the details on publishing and on intellectual property.

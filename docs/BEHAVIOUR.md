@@ -159,7 +159,7 @@ Nearly everything Milton says was written for this extension, in imitation of hi
 - They are in [src/quotes.js](../src/quotes.js), apart from the rest.
 - The English is word for word, checked against a log of the game's terminal sessions.
 - The Spanish is **this project's translation**, not the game's official localisation.
-- They belong to Croteam and are quoted with attribution. They do not have its approval yet: before the extension is published it has to be asked for and, if it is not given, they are removed by emptying the two lists in that file.
+- They belong to Croteam and are quoted with attribution, with its go-ahead for as long as the extension is not monetised (see [Credits and rights](../README.md#credits-and-rights)). Emptying the two lists in that file takes them out.
 - The `milton.gameQuotes` setting switches them off.
 
 ## What shows through

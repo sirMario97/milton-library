@@ -10,7 +10,7 @@ Milton Library is an unofficial, free fan project. It is not affiliated with, en
 - The seven sounds in `media/sounds/game/` are cut out of recordings of the game. Their rights belong to Croteam. They can be switched off with the `milton.gameSounds` setting.
 - Everything else in this extension (code, artwork, typeface, the sounds in `media/sounds/synth/` and all other text) is original to this project and released under the MIT License (see `LICENSE`), © 2026 Mario Muro (sirMario97). That licence does not extend to the two items above. The extension contains no other files, and no screenshots, from the game.
 
-Rights holders who would like something changed or removed are welcome to ask; it will be done.
+Croteam's community manager gave this project the go-ahead on 4 December 2026, on condition that it is not monetised. It is not, and will not be. Rights holders who would like something changed or removed are welcome to ask; it will be done.
 
 ## Español
 
@@ -22,4 +22,4 @@ Milton Library es un proyecto de fans, no oficial y gratuito. No está afiliado 
 - Los siete sonidos de `media/sounds/game/` están recortados de grabaciones del juego. Sus derechos son de Croteam. Se desactivan con el ajuste `milton.gameSounds`.
 - Todo lo demás (código, dibujo, tipografía, los sonidos de `media/sounds/synth/` y el resto de los textos) es original de este proyecto y se publica bajo la licencia MIT (ver `LICENSE`), © 2026 Mario Muro (sirMario97). Esa licencia no alcanza a los dos puntos anteriores. La extensión no incluye ningún otro archivo ni capturas del juego.
 
-Si un titular de derechos quiere que algo se cambie o se retire, basta con pedirlo.
+El equipo de comunidad de Croteam dio su visto bueno a este proyecto el 4 de diciembre de 2026, con la condición de que no se monetice. No se monetiza ni se monetizará. Si un titular de derechos quiere que algo se cambie o se retire, basta con pedirlo.
