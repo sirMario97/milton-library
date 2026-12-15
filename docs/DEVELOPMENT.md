@@ -9,7 +9,7 @@ Everything is plain JavaScript. There is no build step and there are no dependen
 - [Adding things](#adding-things)
 - [Why he does not grow while a corner is dragged](#why-he-does-not-grow-while-a-corner-is-dragged)
 - [Releasing](#releasing)
-- [Before publishing on the Marketplace](#before-publishing-on-the-marketplace)
+- [Publishing on the Marketplace](#publishing-on-the-marketplace)
 
 ## Layout
 
@@ -141,8 +141,8 @@ For the same reason, while an edge is being dragged the picture he already has i
 A release is a `.vsix` file attached to an entry of the repository's Releases page; people install it with **Install from VSIX…**. GitHub makes it (`.github/workflows/release.yml`) when a tag that starts with `v` is pushed:
 
 ```bash
-git tag v0.2.0-beta.1
-git push origin v0.2.0-beta.1
+git tag -a v0.2.0 -m "Milton Library 0.2.0"
+git push origin v0.2.0
 ```
 
 - The tag must be the `version` in `package.json`, or that version with a suffix: `v0.2.0`, `v0.2.0-beta.1`, `v0.2.0-rc.1`. Anything else is refused. The version itself stays plain (`0.2.0`): the Marketplace does not take suffixes, so the suffix lives in the tag and in the name of the file.
@@ -152,15 +152,19 @@ git push origin v0.2.0-beta.1
 
 For a new version: change `version` in `package.json`, give `CHANGELOG.md` its section, commit, push, and then tag.
 
-While the repository is private, the pictures of the README do not show on the extension's page inside VS Code: that page only loads pictures over HTTPS, and GitHub does not hand a private repository's files to it. They show on GitHub.
+The pictures of the README are not in the package: when packaging, `vsce` turns their addresses into links to this repository. They show on the extension's page only while the repository is public and the files stay where they are.
 
-## Before publishing on the Marketplace
+## Publishing on the Marketplace
 
-The releases above reach only those who can see the repository. Publishing on the Marketplace is for everybody, and before it:
+The `.vsix` of a release is what gets published. By hand, as the publisher `sirMario97`:
 
-- register the publisher `sirMario97` there, or change `publisher` in `package.json` to the one that is registered, and remove `"private": true`;
-- try the helper processes on macOS and Linux;
-- keep the notice that the project is unofficial.
+1. Tag the version, without a suffix, and wait for its release (see above).
+2. Install that `.vsix` in a VS Code and look at it: a version number that has been published cannot be used again.
+3. Upload it at <https://marketplace.visualstudio.com/manage>: **New extension > Visual Studio Code** the first time, **Update** in the extension's menu after that.
+
+The Marketplace can also take it straight from GitHub Actions without a stored token (its documentation calls it trusted publishing: `vsce publish --oidc`, and a policy on the publisher's page). That is not set up.
+
+`"preview": true` in `package.json` marks the extension as a preview on its page. It can go once Milton has been tried on macOS and Linux. The notice that the project is unofficial stays.
 
 **Keep it free.** Croteam's go-ahead for Milton's name, the quoted lines and the sounds taken from the game (see the README, "Credits and rights") came with one condition: that the extension is not monetised. No price, no paid unlocks, no ads, nothing given in exchange for money. The founder rank is given away for that reason, and has to stay that way. Should any of Croteam's material ever have to come out: the quoted lines are `src/quotes.js` and `SEALED` in `src/hidden.js`, and deleting `media/sounds/game/` leaves Milton with the synthesised sounds.
 

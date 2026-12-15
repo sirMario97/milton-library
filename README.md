@@ -43,19 +43,19 @@ How he divides his attention, how he finds the text cursor, what each sound is, 
 
 ## Installing it
 
-The extension is not on the Marketplace. It comes as a file, `milton-library-<version>.vsix`, attached to each entry of the [Releases](https://github.com/sirMario97/Milton-Libary-Extension/releases) page. It needs VS Code 1.85 or later and nothing else.
+It needs VS Code 1.85 or later and nothing else.
 
-1. Download the `.vsix` file of the latest release.
-2. In VS Code open the **Extensions** view (`Ctrl+Shift+X`), click the **…** at its top right and choose **Install from VSIX…**. Pick the file.
+1. In VS Code open the **Extensions** view (`Ctrl+Shift+X`) and search for **Milton Library**, by sirMario97.
+2. Press **Install**.
 3. Milton's panel opens by itself in the Explorer. If you do not see it, click **👁 Milton** in the status bar (bottom right).
 
 From a terminal it is one line:
 
 ```bash
-code --install-extension milton-library-<version>.vsix
+code --install-extension sirMario97.milton-library
 ```
 
-A newer version is installed the same way, over the old one. To remove it, find **Milton Library** in the Extensions view and choose **Uninstall**.
+Each version is also a `.vsix` file on the [Releases](https://github.com/sirMario97/milton-library/releases) page, for **Install from VSIX…** in the **…** menu of the Extensions view. To remove him, find **Milton Library** there and choose **Uninstall**.
 
 To run it from the source instead, see [Development](#development).
 
@@ -120,7 +120,7 @@ When VS Code is set to reduce motion, Milton does not glitch and does not animat
 
 ## Feedback
 
-This is a beta: what does not work, what looks or sounds wrong, and what gets on your nerves are all worth knowing. Open an [issue](https://github.com/sirMario97/Milton-Libary-Extension/issues) and say:
+This is a beta: what does not work, what looks or sounds wrong, and what gets on your nerves are all worth knowing. Open an [issue](https://github.com/sirMario97/milton-library/issues) and say:
 
 - your system and your version of VS Code (**Help > About**);
 - what you did, what you expected and what happened;
@@ -160,7 +160,7 @@ Node 22 is enough; without Node, VS Code's own runtime will do. The layout of th
 
 **Croteam's go-ahead.** Asked about this project, with its use of Milton's name, of those lines and of those sounds, Croteam's community manager answered on 4 December 2026, in a message on the studio's official Discord server: "its okay, as long as its not monetized". That is a studio being kind to a fan project, not a licence: everything of Croteam's stays Croteam's, the extension stays free, with nothing in it for sale, and whatever Croteam asks to have changed or removed will be.
 
-The same notice travels with the extension in [NOTICE.md](NOTICE.md). The research the project is based on, in Spanish, is in [docs/research/](docs/research/).
+The same notice travels with the extension in [NOTICE.md](NOTICE.md). The [research](docs/research/talos-principle-and-milton.es.md) the project is based on is in Spanish.
 
 ## License
 

@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-In beta: `0.2.0-beta.1` is the first build handed out, as a `.vsix` on the Releases page.
+The first version on the Marketplace, marked there as a preview: it has not been tried on macOS or Linux yet.
 
 ### Added
 

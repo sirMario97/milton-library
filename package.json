@@ -4,6 +4,11 @@
   "description": "%description%",
   "version": "0.2.0",
   "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#17171a",
+    "theme": "dark"
+  },
+  "preview": true,
   "private": true,
   "publisher": "sirMario97",
   "license": "MIT",
@@ -13,12 +18,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/sirMario97/Milton-Libary-Extension.git"
+    "url": "https://github.com/sirMario97/milton-library.git"
   },
   "bugs": {
-    "url": "https://github.com/sirMario97/Milton-Libary-Extension/issues"
+    "url": "https://github.com/sirMario97/milton-library/issues"
   },
-  "homepage": "https://github.com/sirMario97/Milton-Libary-Extension#readme",
+  "homepage": "https://github.com/sirMario97/milton-library#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
