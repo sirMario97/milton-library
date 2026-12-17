@@ -16,8 +16,9 @@
  *   - Courtesy before the sting: "if I may", "do carry on".
  *   - British spelling in English. One capitalised word for emphasis, never
  *     a whole sentence, except when something has gone badly wrong.
- *   - Keep it short. The screen is about 21 characters wide and three lines
- *     tall; anything over ~60 characters is shown in pages.
+ *   - Keep it short. The screen of a sidebar holds some 14 characters by 6
+ *     lines; what does not fit there has to scroll. Up to ~25 characters fit
+ *     under his eye, which then stays on the screen.
  *
  * Placeholders: {rank} is what he calls the user (guest, candidate, admin,
  * founder: see standing.js) and {login} the same as an account name;

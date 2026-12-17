@@ -48,6 +48,7 @@
     <div id="grid"></div>
     <script>
       // Contact sheets: ?set=<name> picks which group of states to lay out.
+      const LONG = 'You call it a draft. The parser calls it something else.';
       const SAY = 'An error. How very human of you.';
       const SETS = {
         moods: ['neutral', 'bored', 'skeptical', 'amused', 'curious', 'alarmed', 'stern'].map((m) => ({
@@ -115,7 +116,7 @@
             q: 'say=' + encodeURIComponent('¿Otra vez tú? Qué sorpresa tan pequeña.') + '&t=3',
           },
           {
-            label: 'long (page 1)',
+            label: 'long (the whole glass)',
             w: 300,
             h: 250,
             q:
@@ -129,6 +130,13 @@
           { label: 'asleep', w: 300, h: 250, q: 'sleep=1&t=4' },
           { label: 'glitch', w: 300, h: 250, q: 'glitch=1&mx=0.5&my=0.3&t=0.2' },
         ],
+        // what he says, whole: his eye leaves and comes back (top row), and the same sentence in panels of every size
+        speech: [0.08, 0.16, 0.6, 4.6, 12.3, 12.5]
+          .map((t) => ({ label: 't=' + t, w: 337, h: 199, q: 'id=s' + t + '&mood=amused&say=' + encodeURIComponent(LONG) + '&t=' + t }))
+          .concat(
+            [[170, 120], [200, 160], [250, 130], [300, 150], [337, 199], [300, 300], [420, 360]].map(([w, h]) => ({ label: w + 'x' + h, w, h, q: 'id=z' + w + h + '&say=' + encodeURIComponent(LONG) + '&t=8' })),
+            { label: 'short', w: 337, h: 199, q: 'id=short&say=' + encodeURIComponent('Your query?') + '&t=3' }
+          ),
         boot: [0.12, 0.3, 0.5, 0.75, 1.4, 2.6, 3.4, 4.2].map((t) => ({
           label: 'boot t=' + t,
           w: 300,

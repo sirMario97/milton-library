@@ -125,10 +125,10 @@ async function run() {
     const off = await timed('powerOff');
     await quiet();
     const on = await timed('powerOn');
-    assert.ok(/[\\/]sounds[\\/]powerOn-180-/.test(sounds.last.file), 'expected the copy at 18% volume: ' + sounds.last.file);
+    assert.ok(/[\\/]sounds[\\/]powerOn-90-/.test(sounds.last.file), 'expected the copy at 9% volume: ' + sounds.last.file);
     await quiet();
     const eye = await timed('move');
-    assert.ok(/[\\/]sounds[\\/]move-27-/.test(sounds.last.file), 'the eye at 18% of its 15%: ' + sounds.last.file);
+    assert.ok(/[\\/]sounds[\\/]move-14-/.test(sounds.last.file), 'the eye at 9% of its 15%: ' + sounds.last.file);
     if (sounds.helpers) assert.ok(Math.max(off, on, eye) < 250, 'the helpers took ' + [off, on, eye].join('/') + ' ms to answer');
     await quiet();
     return 'asked to answered: switch-off ' + off + ' ms, switch-on ' + on + ' ms, eye ' + eye + ' ms';
@@ -149,9 +149,13 @@ async function run() {
   });
 
   await check('"Say Something" produces a line', async () => {
+    await quiet();
+    const written = controller.sounds.counts.key;
     await vscode.commands.executeCommand('milton.speak');
     assert.strictEqual(controller.lastSaid.event, 'speak');
     assert.ok(controller.lastSaid.text.length > 5);
+    // he finishes the sentence he is on first, if there is one
+    await waitFor('him to get to it', () => controller.sounds.counts.key > written, 20000);
     return controller.lastSaid.text;
   });
 
@@ -159,6 +163,7 @@ async function run() {
     const sounds = controller.sounds;
     await quiet();
     // a line of his own: the page says when each letter will appear, the host makes one file of blips
+    // (short enough to be written under his eye, which has to be there to blink)
     const before = Object.assign({}, sounds.counts);
     const text = 'Counting letters. One by one.';
     const asked = Date.now();
@@ -168,7 +173,7 @@ async function run() {
     const letters = text.replace(/\s/g, '').length;
     const last = Object.assign({}, sounds.lasts.key);
     assert.strictEqual(last.name, 'key');
-    assert.ok(last.letters >= 4 && last.letters <= letters, 'letters of the first page: ' + last.letters + ' of ' + letters);
+    assert.ok(last.letters >= 4 && last.letters <= letters, 'letters written: ' + last.letters + ' of ' + letters);
     // the page starts writing 90 ms after it announces; the first letter is due 67 ms after that
     assert.ok(last.late < 150, 'the file was ready ' + last.late + ' ms after the page announced it');
     // 15 letters a second: the file is about as long as its letters and spaces need

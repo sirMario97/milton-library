@@ -2,10 +2,10 @@
  * Milton — webview renderer.
  *
  * Draws a small pixel-art computer whose CRT shows an eye. The eye blinks and
- * looks at the mouse pointer; a few lines of terminal text can be typed out
- * underneath it. Everything is rasterised by hand on a low-resolution grid
- * ("logical pixels") that the browser scales up with nearest-neighbour, so the
- * picture stays crisp at any size.
+ * looks at the mouse pointer; what he says is typed out underneath it, or on
+ * the whole glass when it is long. Everything is rasterised here on a
+ * low-resolution grid ("logical pixels") that the browser scales up with
+ * nearest-neighbour, so the picture stays crisp at any size.
  *
  * This file runs inside the webview. It knows nothing about VS Code beyond the
  * message channel: the extension host decides what Milton says and tells him
@@ -262,20 +262,25 @@
   let asleep = false;
   let fellAsleepAt = 0;
   let power = 0; // CRT warm-up, 0 = dark glass, 1 = on
-  let reveal = 0; // 0 = eye centred, 1 = eye moved up to make room for text
+  let reveal = 0; // 0 = eye centred, 1 = eye moved up to make room for text under it
+  let away = 0; // 1 = eye gone off the top: what he is saying takes the whole glass
 
   // phase: off | power | text | textHold | wake | done | shutdown ('was' = the phase a shutdown interrupted)
   const boot = { phase: 'off', was: 'off', t: 0, lines: [], cur: 0, typed: 0, greeting: '', greetingMood: '' };
 
   const speech = {
     text: '',
-    pages: [],
-    page: 0,
-    typed: 0,
+    lines: [], // the text, wrapped for where it is written
+    starts: [], // when each line begins, in seconds from the start of the writing
+    end: 0, // and when the last one is finished
+    full: false, // written on the whole glass, his eye out of the way, and not under his eye
+    typed: 0, // letters on the glass so far
     phase: 'none', // none | wait | typing | hold | out
     t: 0,
     hold: 0,
     cps: 15,
+    mood: '', // the look he says it with
+    next: null, // a message from the host that waits for him to finish this sentence
     sounding: false, // the host was told about the letters being written now
   };
 
@@ -292,6 +297,14 @@
    * and the system to start playing it.
    */
   const TYPE_LEAD = 0.09;
+  /** Seconds a finished line stays on the glass, at the least, before a longer text may push it off the top. */
+  const LINE_STAY = 4;
+  /** Seconds a finished sentence stays up when there is another one waiting to be said. */
+  const NEXT_AFTER = 2.5;
+  /** Seconds his eye, back on the glass, keeps the look of what he has just said. */
+  const LOOK_AFTER = 2.5;
+  /** The smallest glass worth writing on, in letters. */
+  const MIN_GLASS = { cols: 8, rows: 2 };
 
   const glitch = { until: -1, nextShuffle: 0, shift: null, nextRandom: 40 };
 
@@ -309,9 +322,10 @@
   /**
    * A question with lines to pick an answer from (see "Being answered").
    * `asked` is what the host sent, waiting for him to finish saying it;
-   * once the lines are on the glass it is `open`.
+   * once the lines are on the glass it is `open`. `unseen`: there is no room
+   * for the question above its answers.
    */
-  const menu = { open: false, asked: null, id: '', question: '', options: [], rows: [], hover: -1, echo: null };
+  const menu = { open: false, asked: null, id: '', question: '', options: [], rows: [], unseen: false, hover: -1, echo: null };
   /**
    * The answer picked is then typed in as if by hand, as the game does:
    * lead – seconds before the first key; gap – shortest and longest time from
@@ -689,7 +703,7 @@
     if (changed) {
       endLeak();
       if (menu.open) layMenu();
-      if (speech.phase !== 'none') restartSpeech(true);
+      if (speech.phase !== 'none') relaySpeech();
       if (boot.phase === 'text' || boot.phase === 'textHold') wrapBootLines();
     }
     lastSignature = '';
@@ -797,15 +811,20 @@
     const sc = cssScale();
     return {
       x: L.cssLeft + (L.sx + L.sw / 2) * sc,
-      y: L.cssTop + (L.sy + eyeCentreY()) * sc,
+      y: L.cssTop + (L.sy + eyeHomeY()) * sc,
     };
   }
 
-  /** Vertical centre of the eye inside the screen, in logical px. */
-  function eyeCentreY() {
+  /** Where the centre of the eye belongs inside the screen, in logical px from the top: what he looks at is measured from here. */
+  function eyeHomeY() {
     const idleY = L.sh / 2;
     const talkY = (L.sh - L.textH) / 2;
-    return Math.round(lerp(idleY, talkY, ease(reveal)));
+    return lerp(idleY, talkY, ease(reveal));
+  }
+
+  /** Where it is drawn: there, or on its way off the top of the glass. */
+  function eyeCentreY() {
+    return Math.round(lerp(eyeHomeY(), -L.b * 1.6 - 3, ease(away)));
   }
 
   /** Turn a point in our client coordinates into a normalised gaze. */
@@ -1379,6 +1398,7 @@
   function gesture(kind) {
     if (boot.phase !== 'done' && boot.phase !== 'wake') return;
     if (asleep && kind !== 'wake') return;
+    if (eyeAway() && speech.phase !== 'wait') return;
     post({ type: 'gesture', kind });
   }
 
@@ -1399,7 +1419,7 @@
    */
   function blinkNow(hold) {
     if (blink.phase !== 'idle') return;
-    if (leak.closing || menu.open) return; // his eye is not on the glass: a blink nobody can see would still be heard
+    if (leak.closing || menu.open || eyeAway()) return; // his eye is not on the glass: a blink nobody can see would still be heard
     blink.phase = 'closing';
     blink.t = 0;
     blink.hold = hold || BLINK.shut;
@@ -1482,18 +1502,35 @@
     if (captionEl) captionEl.textContent = text;
   }
 
-  /** Wrap a text for the speech area and cut it into pages of as many lines as fit. */
-  function paginate(text) {
-    const lines = Font.wrap(text, L.cols);
-    const pages = [];
-    for (let i = 0; i < lines.length; i += L.rows) pages.push(lines.slice(i, i + L.rows));
-    return pages;
+  /*
+   * A sentence is never cut into pieces. One that fits under his eye is
+   * written there. One that does not gets the whole glass: his eye goes off
+   * the top, as the text of a terminal does, and comes back when it has been
+   * read. And one that does not fit even there scrolls, a line at a time,
+   * each line staying up long enough to be read.
+   */
+
+  /** He is in the middle of a sentence. */
+  const writing = () => speech.phase === 'wait' || speech.phase === 'typing';
+
+  /** His eye has left the glass to what he is saying (or is on its way out). */
+  const eyeAway = () => speech.full && (writing() || speech.phase === 'hold');
+
+  /** How many lines of it can be seen at once. */
+  const speechRows = () => (speech.full ? L.bootRows : L.rows);
+
+  /** Decide where the text goes and wrap it for there. False if there is no room for it anywhere. */
+  function placeSpeech() {
+    const s = speech;
+    const under = L && L.rows ? Font.wrap(s.text, L.cols) : [];
+    s.full = !under.length || under.length > L.rows;
+    if (!s.full) s.lines = under;
+    else s.lines = L && L.bootCols >= MIN_GLASS.cols && L.bootRows >= MIN_GLASS.rows ? Font.wrap(s.text, L.bootCols) : [];
+    return s.lines.length > 0;
   }
 
-  const pageLength = (page) => page.reduce((n, line) => n + Font.length(line), 0);
-
   /**
-   * Have him say something: the text is typed out under his eye, a page at a time.
+   * Have him say something: the text is typed out under his eye, or on the whole glass.
    * @param {string} text
    * @param {{mood?: string, moodSeconds?: number, cps?: number}} [opts]
    */
@@ -1509,65 +1546,108 @@
     }
     if (opts.mood) setMood(opts.mood, opts.moodSeconds || 6);
     hushTyping();
-    speech.text = text;
-    speech.cps = opts.cps || TYPE_CPS;
-    if (!L || !L.rows) {
-      speech.phase = 'none'; // no room on the glass; the caption carries it
-      return;
-    }
-    speech.pages = paginate(text);
-    speech.page = 0;
-    speech.typed = cfg.reducedMotion ? Infinity : 0;
-    speech.phase = 'wait';
-    speech.t = 0;
+    const s = speech;
+    s.text = text;
+    s.cps = opts.cps || TYPE_CPS;
+    s.mood = opts.mood || '';
+    s.next = null;
+    s.typed = 0;
+    s.t = 0;
+    s.phase = placeSpeech() ? 'wait' : 'none'; // no room on the glass; the caption carries it
     lastSignature = '';
   }
 
-  /** Re-wrap after a resize; `keepShown` skips the typing animation. */
-  function restartSpeech(keepShown) {
-    if (!L || !L.rows) {
-      speech.phase = 'none';
-      return;
-    }
-    speech.pages = paginate(speech.text);
-    speech.page = Math.min(speech.page, speech.pages.length - 1);
-    if (keepShown) {
-      speech.typed = Infinity;
-      hushTyping();
-      if (speech.phase === 'wait' || speech.phase === 'typing') {
-        speech.phase = 'hold';
-        speech.t = 0;
-        speech.hold = holdTime(pageLength(speech.pages[speech.page]), speech.page === speech.pages.length - 1);
-      }
-    }
+  /** Say what the host asks for, or keep it for when he has finished the sentence he is writing. */
+  function tell(msg) {
+    if (writing()) speech.next = msg;
+    else if (msg.type === 'menu') askMenu(msg);
+    else say(msg.text, msg);
   }
 
-  function holdTime(chars, last) {
-    return clamp(1.2 + chars * 0.06, 2, 7) + (last ? 1.2 : 0);
+  /** The glass has another size: lay out again what he is saying. What was being written is there at once, if it fits. */
+  function relaySpeech() {
+    const s = speech;
+    const midway = writing();
+    hushTyping();
+    if (!placeSpeech()) {
+      s.phase = 'none';
+      return;
+    }
+    if (s.phase !== 'out') {
+      away = s.full ? 1 : 0;
+      reveal = s.full ? 0 : 1;
+    }
+    if (!midway) return;
+    if (s.lines.length <= speechRows()) finishTyping();
+    else startTyping(); // its first lines would be gone unread
+  }
+
+  /** Seconds a text stays up once it is written. */
+  const holdTime = (letters) => clamp(1.2 + letters * 0.06, 2, 7) + 1.2;
+
+  /**
+   * Work out when each line begins. One follows the other without a pause,
+   * except that a line that has to push another off the glass waits until
+   * that one has been up for LINE_STAY.
+   */
+  function schedule() {
+    const s = speech;
+    const rows = speechRows();
+    const ends = [];
+    s.starts = s.lines.map((line, i) => {
+      const from = Math.max(i ? ends[i - 1] : 0, i >= rows ? ends[i - rows] + LINE_STAY : 0);
+      ends.push(from + (cfg.reducedMotion ? 0 : Font.length(line) / s.cps));
+      return from;
+    });
+    s.end = ends[ends.length - 1];
+  }
+
+  /** How many letters are on the glass this many seconds into the writing. */
+  function typedAt(t) {
+    const s = speech;
+    let n = 0;
+    for (let i = 0; i < s.lines.length && t >= s.starts[i]; i++) {
+      const whole = Font.length(s.lines[i]);
+      n += cfg.reducedMotion ? whole : Math.min(whole, (t - s.starts[i]) * s.cps);
+    }
+    return n;
   }
 
   /**
-   * Start writing the current page, and tell the host when each of its
-   * letters will appear so that it can make them heard: a blip for every
-   * letter, none for a space.
+   * Start writing, and tell the host when each letter will appear so that it
+   * can make them heard: a blip for every letter, none for a space.
    */
   function startTyping() {
     const s = speech;
     s.phase = 'typing';
-    if (cfg.reducedMotion) {
-      s.typed = Infinity;
-      return;
-    }
-    s.typed = -TYPE_LEAD * s.cps;
+    schedule();
+    s.t = cfg.reducedMotion ? 0 : -TYPE_LEAD;
+    s.typed = typedAt(s.t);
+    if (cfg.reducedMotion) return; // whole lines at a time, and in silence
     const at = [];
-    let n = 0;
-    for (const line of s.pages[s.page] || []) {
-      for (const ch of line) {
-        n++;
-        if (ch.trim()) at.push(Math.round((TYPE_LEAD + n / s.cps) * 1000));
-      }
-    }
+    s.lines.forEach((line, i) => {
+      Array.from(line).forEach((ch, k) => {
+        if (ch.trim()) at.push(Math.round((TYPE_LEAD + s.starts[i] + (k + 1) / s.cps) * 1000));
+      });
+    });
     announceTyping(at);
+  }
+
+  /** All of it is on the glass; now it stays there to be read. */
+  function finishTyping() {
+    const s = speech;
+    s.typed = Infinity;
+    s.phase = 'hold';
+    s.t = 0;
+    s.hold = holdTime(s.lines.reduce((n, line) => n + Font.length(line), 0));
+    lastSignature = '';
+  }
+
+  /** Prodded in mid-sentence: the rest of it comes at once. (One that has to scroll goes on at its own pace.) */
+  function hurry() {
+    if (speech.phase !== 'typing' || speech.lines.length > speechRows()) return;
+    hushTyping();
+    finishTyping();
   }
 
   /**
@@ -1587,42 +1667,47 @@
     post({ type: 'typing', stop: true });
   }
 
-  /** One step of his speech: wait for the eye to move up, type, hold the page, then go on to the next or finish. */
+  /** One step of his speech: wait for the eye to make room, write, leave it up to be read, and finish or go on to the next thing. */
   function updateSpeech(dt) {
     const s = speech;
-    const want = s.phase !== 'none' && s.phase !== 'out' ? 1 : 0;
-    reveal += (want - reveal) * approach(dt, 0.09);
-    if (Math.abs(want - reveal) < 0.004) reveal = want;
-    if (s.phase === 'none') return;
+    const talking = s.phase !== 'none' && s.phase !== 'out';
+    const towards = (now, goal) => {
+      now += (goal - now) * approach(dt, 0.09);
+      return Math.abs(goal - now) < 0.004 ? goal : now;
+    };
+    reveal = towards(reveal, talking && !s.full ? 1 : 0);
+    away = towards(away, talking && s.full ? 1 : 0);
 
     if (s.phase === 'wait') {
       // let the eye get out of the way first
-      if (reveal > 0.93) startTyping();
-      return;
-    }
-    const page = s.pages[s.page] || [];
-    const chars = pageLength(page);
-    if (s.phase === 'typing') {
-      s.typed += s.cps * dt;
-      if (s.typed >= chars) {
-        s.typed = Infinity;
+      if (s.full ? away > 0.93 : reveal > 0.93 && away < 0.07) startTyping();
+    } else if (s.phase === 'typing') {
+      s.t += dt;
+      s.typed = typedAt(s.t);
+      if (s.t >= s.end) {
         s.sounding = false; // its sound has run out by itself
-        s.phase = 'hold';
-        s.t = 0;
-        s.hold = holdTime(chars, s.page === s.pages.length - 1);
+        finishTyping();
       }
     } else if (s.phase === 'hold') {
       s.t += dt;
-      if (s.t >= s.hold) {
-        if (s.page < s.pages.length - 1) {
-          s.page++;
-          startTyping();
-        } else {
-          s.phase = 'out';
+      if (s.next && s.t >= Math.min(s.hold, NEXT_AFTER)) {
+        const next = s.next;
+        s.next = null;
+        tell(next);
+      } else if (s.t >= s.hold) {
+        if (s.full) {
+          // his eye comes back with the look he said it with, and does not blink at once
+          if (MOODS[s.mood]) {
+            eye.moodName = s.mood;
+            eye.moodUntil = T + LOOK_AFTER;
+          }
+          blink.next = Math.max(blink.next, T + 1.5);
         }
+        // asked something, the answers take the glass from the question: his eye does not come back in between
+        s.phase = s.full && menu.asked ? 'none' : 'out';
       }
     } else if (s.phase === 'out') {
-      if (reveal < 0.02) s.phase = 'none';
+      if (Math.max(reveal, away) < 0.02) s.phase = 'none';
     }
   }
 
@@ -1659,7 +1744,8 @@
     endLeak();
     closeMenu();
     speech.phase = 'none';
-    reveal = 0;
+    speech.next = null;
+    reveal = away = 0;
     asleep = false;
     eye.awake = 0;
     lastSignOfLife = T;
@@ -1686,6 +1772,8 @@
     endLeak();
     closeMenu();
     speech.phase = 'none';
+    speech.next = null;
+    away = 0; // it is he who goes out, not an empty glass
     setCaption('');
     glitch.until = -1;
     boot.t = 0;
@@ -2002,9 +2090,11 @@
       Font.wrap(text, Math.max(2, cols - 2)).forEach((line, k) => rows.push({ option: i, text: (k === 0 ? i + 1 + ' ' : '  ') + line }));
     });
     // the question again above them, dimmer, where there is room for it
-    const question = menu.question ? Font.wrap(menu.question, cols) : [];
-    const above = question.length && question.length + 1 + rows.length <= L.bootRows ? question.map((text) => ({ option: -1, text, dim: true })).concat({ option: -1, text: '' }) : [];
-    menu.rows = above.concat(rows);
+    const above = (menu.question ? Font.wrap(menu.question, cols) : []).map((text) => ({ option: -1, text, dim: true }));
+    const spare = L.bootRows - above.length - rows.length;
+    if (above.length && spare > 0) above.push({ option: -1, text: '' });
+    menu.unseen = above.length > 0 && spare < 0;
+    menu.rows = menu.unseen ? rows : above.concat(rows);
     lastSignature = '';
   }
 
@@ -2034,6 +2124,16 @@
     menu.hover = -1;
     menu.echo = null;
     lastSignature = '';
+  }
+
+  /** A click that is no answer, with the question out of sight: he asks it again, and then shows the answers again. */
+  function askAgain() {
+    if (!menu.open || menu.echo || !menu.unseen) return;
+    const asked = { id: menu.id, options: menu.options, question: menu.question };
+    closeMenu();
+    menu.asked = asked;
+    away = 1; // the glass is already his words'
+    say(asked.question);
   }
 
   /** Which answer is under a mouse event, or -1. */
@@ -2380,8 +2480,8 @@
 
       if (bot - top < 1) {
         // closed here: just the lash line
-        const y = clamp(bot - 1, 0, sh - 1);
-        lv[y * sw + x] = 4;
+        const y = Math.min(bot - 1, sh - 1);
+        if (y >= 0) lv[y * sw + x] = 4;
         continue;
       }
       for (let y = Math.max(0, top); y < Math.min(sh, bot); y++) {
@@ -2430,31 +2530,35 @@
     }
   }
 
+  /** Which of his lines are on the glass: from `first` to `cur`, the one being written, with `left` letters of it. */
+  function speechWindow() {
+    const s = speech;
+    const last = s.lines.length - 1;
+    let cur = 0;
+    let left = s.typed;
+    while (cur < last && left > Font.length(s.lines[cur])) left -= Font.length(s.lines[cur++]);
+    return { first: Math.max(0, cur - speechRows() + 1), cur, left };
+  }
+
   /** Draw what he is saying, as far as it has been typed, with the block cursor. */
   function drawSpeech(lv) {
     const s = speech;
-    if (s.phase === 'none' || s.phase === 'wait' || !L.rows) return;
-    if (s.phase === 'out' && reveal < 0.5) return;
-    const page = s.pages[s.page] || [];
+    if (s.phase === 'none' || s.phase === 'wait') return;
+    if (s.phase === 'out' && (s.full || reveal < 0.5)) return;
+    const { first, cur, left } = speechWindow();
+    // where its first line goes does not depend on how much is written: nothing moves until it has to scroll
+    const rows = speechRows();
     const x0 = 3;
-    const y0 = L.sh - L.textH + 3;
-    let budget = s.typed;
-    let cursorX = x0;
-    let cursorY = y0;
-    for (let i = 0; i < page.length; i++) {
-      const y = y0 + i * LINE_H;
-      const len = Font.length(page[i]);
-      if (budget <= 0) break;
-      const shown = budget >= len ? page[i] : Array.from(page[i]).slice(0, Math.floor(budget)).join('');
-      const end = Font.draw(lv, L.sw, L.sh, x0, y, shown, 4);
-      cursorX = end;
-      cursorY = y;
-      budget -= len;
+    const y0 = s.full ? Math.max(3, (L.sh - Math.min(s.lines.length, rows) * LINE_H) >> 1) : L.sh - L.textH + 3;
+    let end = x0;
+    for (let i = first; i <= cur; i++) {
+      const shown = i < cur || left >= Font.length(s.lines[i]) ? s.lines[i] : Array.from(s.lines[i]).slice(0, Math.max(0, Math.floor(left))).join('');
+      end = Font.draw(lv, L.sw, L.sh, x0, y0 + (i - first) * LINE_H, shown, 4);
     }
     // block cursor: solid while typing, blinking afterwards
     const blinkOn = Math.floor(T * 2.2) % 2 === 0;
     if (s.phase === 'typing' || (s.phase === 'hold' && blinkOn)) {
-      if (cursorX + Font.GLYPH_W <= L.sw - 1) Font.draw(lv, L.sw, L.sh, cursorX, cursorY, '█', 4);
+      if (end + Font.GLYPH_W <= L.sw - 1) Font.draw(lv, L.sw, L.sh, end, y0 + (cur - first) * LINE_H, '█', 4);
     }
   }
 
@@ -2575,7 +2679,7 @@
     } else if (leaking()) {
       drawLeak(lv);
     } else if (phase === 'wake' || phase === 'done') {
-      drawEye(lv);
+      if (!eyeAway() || speech.phase === 'wait') drawEye(lv);
       drawSpeech(lv);
     }
     composeScreen(lv);
@@ -2604,7 +2708,6 @@
       q(eye.pupil),
       eyeCentreY(),
       s.phase,
-      s.page,
       Math.floor(Math.min(s.typed, 9999)),
       Math.floor(T * 2.2) % 2,
       boot.phase,
@@ -2685,8 +2788,8 @@
         startBoot(msg);
         break;
       case 'say':
-        if (menu.open) break; // he is waiting for an answer: one thing at a time
-        if (boot.phase === 'done') say(msg.text, msg);
+        if (menu.open || menu.asked) break; // he is waiting for an answer: one thing at a time
+        if (boot.phase === 'done') tell(msg);
         else if (boot.phase !== 'off') {
           // still starting up: say it once the eye is open
           boot.greeting = msg.text;
@@ -2742,9 +2845,10 @@
         break;
       case 'menu':
         if (msg.close) {
+          if (speech.next && speech.next.type === 'menu') speech.next = null;
           closeMenu();
           setCaption('');
-        } else askMenu(msg);
+        } else tell(msg);
         break;
       case 'blink':
         blinkNow(msg.hold);
@@ -2771,7 +2875,7 @@
     if (lx >= z.x && lx < z.x + z.w && ly >= z.y && ly < z.y + z.h) return 'power';
     const ex = lx - (L.sx + L.sw / 2);
     const ey = ly - (L.sy + eyeCentreY());
-    if (Math.abs(ex) <= L.hw && Math.abs(ey) <= L.a) return 'eye';
+    if (!eyeAway() && Math.abs(ex) <= L.hw && Math.abs(ey) <= L.a) return 'eye';
     return 'case';
   }
 
@@ -2795,7 +2899,8 @@
       blinkNow(0.3);
       setMood('stern', 2.5);
     }
-    post({ type: 'poke', target });
+    if (writing()) hurry(); // he finishes what he is saying before he answers anything else
+    else post({ type: 'poke', target });
   }
 
   /** Find the page's elements, listen for events, and tell the host that the page is ready. */
@@ -2827,8 +2932,11 @@
     canvas.addEventListener('click', (ev) => {
       const target = hitTest(ev);
       // with lines up to pick from, a click is an answer (the light is still the switch)
-      if (menu.open && target !== 'power') pickOption(menu.echo ? -1 : menuHit(ev));
-      else if (target) poke(target);
+      if (menu.open && target !== 'power') {
+        const answer = menuHit(ev);
+        if (answer >= 0) pickOption(answer);
+        else if (target) askAgain();
+      } else if (target) poke(target);
     });
     window.addEventListener('keydown', (ev) => {
       if (menuKey(ev.key)) ev.preventDefault();
@@ -2862,7 +2970,12 @@
     BLINK,
     TYPE_CPS,
     TYPE_LEAD,
+    LINE_STAY,
     MOODS,
+    get eyeAway() {
+      return eyeAway();
+    },
+    speechWindow,
     get following() {
       return following();
     },

@@ -361,7 +361,7 @@
         },
         "milton.soundVolume": {
           "type": "number",
-          "default": 18,
+          "default": 9,
           "minimum": 0,
           "maximum": 100,
           "description": "%config.soundVolume%"

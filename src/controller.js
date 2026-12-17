@@ -180,7 +180,7 @@ class MiltonController {
       sleepAfterMinutes: minutes('sleepAfterMinutes', 5),
       sleepForMinutes: minutes('sleepForMinutes', 5),
       sound: c.get('sound', true),
-      soundVolume: Math.min(100, minutes('soundVolume', 18)),
+      soundVolume: Math.min(100, minutes('soundVolume', 9)),
       typingVolume: Math.min(200, minutes('typingVolume', 100)),
       movementVolume: Math.min(200, minutes('movementVolume', 100)),
       gameSounds: c.get('gameSounds', true),

@@ -66,7 +66,7 @@ ELECTRON_RUN_AS_NODE=1 "<path to>/Code.exe" test/unit/run.js
 
 **Unit tests.** The extension's logic against `test/unit/fake-vscode.js`. They run on every push, on Linux, Windows and macOS (`.github/workflows/ci.yml`). Some of what they check differs from one system to another (VS Code's default line height, for one), and an expectation written on one system may not hold on the next. `npm run test:platforms` runs them three times with `process.platform` reporting each system in turn (`--as=darwin` for one), which catches that before a push does. It changes what the code believes, not the machine it runs on.
 
-**Behaviour bench.** `test/harness/behaviour.html` simulates hours of use in seconds and measures what a photograph cannot show: how long a blink takes and how often he blinks, which gestures and which letters he sends to be heard and whether each blip falls on the frame of its letter, what share of the time he follows the mouse, where he believes the text cursor is, what happens while the panel changes size, when he falls asleep and wakes, what the switch does, whether every hidden sentence fits a sidebar screen, decodes back to itself and shows through one glitch in twenty, and how a question is put on the screen, answered and typed in. `run-behaviour.js` runs it in a headless Chrome; the page can also simply be opened in a browser.
+**Behaviour bench.** `test/harness/behaviour.html` simulates hours of use in seconds and measures what a photograph cannot show: how long a blink takes and how often he blinks, which gestures and which letters he sends to be heard and whether each blip falls on the frame of its letter, whether what he says can be read whole in panels of every size, what share of the time he follows the mouse, where he believes the text cursor is, what happens while the panel changes size, when he falls asleep and wakes, what the switch does, whether every hidden sentence fits a sidebar screen, decodes back to itself and shows through one glitch in twenty, and how a question is put on the screen, answered and typed in. `run-behaviour.js` runs it in a headless Chrome; the page can also simply be opened in a browser.
 
 **Integration tests.** `test/integration/index.js` runs inside a real VS Code window. `launch.js` starts one with a fresh profile and no other extensions, so your own settings are neither read nor changed, and prints the results. A window opens for a minute or two and **his sounds are played out loud**. The **Integration tests** launch configuration runs the same checks in your own profile instead, changing and restoring several of Milton's settings.
 
@@ -74,7 +74,7 @@ Five of the checks need to look inside the VS Code window, and four of those to 
 
 ## Pictures
 
-`test/harness/sheet.html?set=moods` (also `gaze`, `blink`, `sizes`, `small`, `resize`, `resizeW`, `power`, `text`, `boot`, `themes`, `cases`, `leak`, `menu`, `far`) shows many states at once in a browser. `frame.html` is one Milton driven by the parameters in its address; `frame.js` lists them.
+`test/harness/sheet.html?set=moods` (also `gaze`, `blink`, `sizes`, `small`, `resize`, `resizeW`, `power`, `text`, `speech`, `boot`, `themes`, `cases`, `leak`, `menu`, `far`) shows many states at once in a browser. `frame.html` is one Milton driven by the parameters in its address; `frame.js` lists them.
 
 `shoot.js` photographs any of these pages with a headless Chrome:
 
@@ -164,8 +164,8 @@ The `.vsix` of a release is what gets published. By hand, as the publisher `sirM
 
 The Marketplace can also take it straight from GitHub Actions without a stored token (its documentation calls it trusted publishing: `vsce publish --oidc`, and a policy on the publisher's page). That is not set up.
 
-`"preview": true` in `package.json` marks the extension as a preview on its page. It can go once Milton has been tried on macOS and Linux. The notice that the project is unofficial stays.
+`"preview": true` in `package.json` marks the extension as a preview on its page. It can go once Milton has been tried on macOS too. The notice that the project is unofficial stays.
 
-**Keep it free.** Croteam's go-ahead for Milton's name, the quoted lines and the sounds taken from the game (see the README, "Credits and rights") came with one condition: that the extension is not monetised. No price, no paid unlocks, no ads, nothing given in exchange for money. The founder rank is given away for that reason, and has to stay that way. Should any of Croteam's material ever have to come out: the quoted lines are `src/quotes.js` and `SEALED` in `src/hidden.js`, and deleting `media/sounds/game/` leaves Milton with the synthesised sounds.
+**Keep it free.** Croteam's go-ahead for Milton's name, the quoted lines and the sounds taken from the game (see the README, "Credits and rights") came with one condition: that the extension is not monetised. No price, no paid unlocks, no ads, no links for donations, nothing given in exchange for money. The founder rank is given away for that reason, and has to stay that way. Should any of Croteam's material ever have to come out: the quoted lines are `src/quotes.js` and `SEALED` in `src/hidden.js`, and deleting `media/sounds/game/` leaves Milton with the synthesised sounds.
 
 `docs/research/talos-principle-and-milton.es.md` (in Spanish) gathers the research the project is based on, with the details on publishing and on intellectual property.

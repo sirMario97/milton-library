@@ -10,7 +10,7 @@ It is a fan project inspired by the **Milton Library Assistant** from *The Talos
 
 > **Unofficial.** Not affiliated with, endorsed by or sponsored by Croteam or Devolver Digital. *The Talos Principle*, the character of Milton and the game's text are the work of **Croteam** and belong to their owners; the author of this extension holds no rights to them. The artwork and nearly all of the text here are original. There are two exceptions, and both can be switched off: a few short quoted lines (24 from the game and one from another Croteam game) and seven short sounds cut from recordings of the game. See [Credits and rights](#credits-and-rights).
 
-**Status:** beta. Developed and tested on Windows; on macOS and Linux it has not been tried yet (see [Known limitations](#known-limitations)). If you are trying it out, [what you notice](#feedback) is welcome.
+**Status:** beta. Developed on Windows and tried on Linux; on macOS it has not been tried yet (see [Known limitations](#known-limitations)). If you are trying it out, [what you notice](#feedback) is welcome.
 
 - [What it does](#what-it-does)
 - [Installing it](#installing-it)
@@ -28,7 +28,7 @@ It is a fan project inspired by the **Milton Library Assistant** from *The Talos
 - **Milton's eye.** It is built out of tiny characters, like the ASCII-art eye of the original, at any size. It blinks three or four times a minute, narrows when he is bored and opens wide when something goes wrong.
 - **He pays attention.** He follows the mouse across the whole screen and the text cursor while you type, and turns towards the panel when a build or a task starts, upwards when a debug session begins, towards the Explorer when you create or delete a file. He does not hang on your every move, though: part of the time he looks wherever he likes.
 - **He falls asleep and wakes by himself.** After five minutes without activity he dozes off. He sleeps for five minutes, wakes to see whether anything has changed and, if not, dozes off again. Any activity wakes him at once.
-- **He speaks.** He writes his remarks on the screen, a letter at a time, with a blip for each letter: when you save a file with errors, when you finally fix them, when you write a `TODO`, when a task fails, when you start debugging, when you are still there in the small hours. In English or Spanish, and not too often: at least three minutes pass between one unprompted remark and the next.
+- **He speaks.** He writes his remarks on the screen, a letter at a time, with a blip for each letter, and a long one takes the whole screen so that you can read all of it: when you save a file with errors, when you finally fix them, when you write a `TODO`, when a task fails, when you start debugging, when you are still there in the small hours. In English or Spanish, and not too often: at least three minutes pass between one unprompted remark and the next.
 - **He remembers.** He keeps count of your sessions, your `TODO`s and the times you saved with errors, and says so (`Checking user.prof...`).
 - **He answers.** Click the terminal and he says something; sometimes it is a line from the game. Click his eye if you want to annoy him.
 - **He certifies you.** Everybody starts as a `guest`. A few days later he offers his certification: questions put on his screen and answered there, by picking a line. It makes a `candidate` of a guest and, days later, an `admin` of a candidate. He addresses you by your rank, and each rank has its own colour of case.
@@ -64,7 +64,7 @@ To run it from the source instead, see [Development](#development).
 - **Where he is.** In a panel called **Milton**, at the bottom of the Explorer. It can be made taller or shorter by dragging its top edge, and dragged to the secondary sidebar or to the bottom panel. **Milton: Open in Editor Area** shows a large one in a tab.
 - **He starts up, greets you and looks around.** His eye follows the mouse and, while you type, the text cursor.
 - **A notification about the mouse.** To follow the mouse outside his own panel he runs a small helper that reads the position of the pointer and nothing else. The first time, a notification says so and offers **Stop following**. The eye button in the header of his panel does the same at any time.
-- **Click him** and he says something. Click the blue light on his case to switch him off, and anywhere on him to switch him back on.
+- **Click him** and he says something. If he is in the middle of a sentence, the click finishes it. Click the blue light on his case to switch him off, and anywhere on him to switch him back on.
 - **Too loud, or too talkative?** `milton.soundVolume` (or `milton.sound` to silence him) and `milton.chattiness`, in the [settings](#settings).
 - **Hiding his panel switches his screen off**, and showing it again switches it on, each with its sound.
 - **If something looks wrong**, **View > Output** and the **Milton** channel show what the extension is doing, including what he says and why.
@@ -102,7 +102,7 @@ The certification, the case colours and `user.prof` are also in the **…** menu
 | `milton.sleepAfterMinutes` | idle minutes before he dozes off; `0` = never | `5` |
 | `milton.sleepForMinutes` | minutes a nap lasts; `0` = until you do something | `5` |
 | `milton.sound` | all of his sounds | on |
-| `milton.soundVolume` | overall volume, `0` to `100` | `18` |
+| `milton.soundVolume` | overall volume, `0` to `100` | `9` |
 | `milton.typingVolume` | the blip of each letter and the tap of each key of an answer, `0` (silent) to `200` | `100` |
 | `milton.movementVolume` | the beep of his eye blinking or changing its look, `0` to `200` | `100` |
 | `milton.gameSounds` | use the sounds cut from the game; off, the synthesised ones | on |
@@ -112,7 +112,8 @@ When VS Code is set to reduce motion, Milton does not glitch and does not animat
 
 ## Known limitations
 
-- **macOS and Linux are untried.** The helper that reads the mouse pointer and the programs that play his sounds are written for both (`osascript` and `afplay` on macOS; `python3` with X11 and `paplay`, `pw-play` or `aplay` on Linux), but so far they have only been read, never run. If one of them cannot start, Milton says so once and carries on without it.
+- **macOS is untried.** The helper that reads the mouse pointer and the program that plays his sounds are written for it (`osascript` and `afplay`), but so far they have only been read, never run. If one of them cannot start, Milton says so once and carries on without it.
+- **Linux has been tried on one machine.** What he needs there is `python3` with X11 for the pointer, and `paplay`, `pw-play` or `aplay` for the sounds.
 - **Linux under Wayland.** The pointer can only be followed while it is over VS Code or another X11 window.
 - **Where the text cursor is.** VS Code does not tell extensions, so Milton works it out, to within about 20 pixels. With word wrap on, with very long lines or with several columns of editors he does less well ([details](docs/BEHAVIOUR.md#how-he-knows-where-the-text-cursor-is)).
 - **Every way of hiding his panel sounds the same.** VS Code only says that the panel is no longer visible, not why, so he is heard switching off whether its section is collapsed, the sidebar hidden or another view brought to the front.

@@ -5,6 +5,7 @@ What he looks at, what he sounds like and how often he speaks, with the numbers 
 - [How he divides his attention](#how-he-divides-his-attention)
 - [Ranks and the certification](#ranks-and-the-certification)
 - [Sounds](#sounds)
+- [How he writes](#how-he-writes)
 - [How often he speaks](#how-often-he-speaks)
 - [Lines from the game](#lines-from-the-game)
 - [What shows through](#what-shows-through)
@@ -42,7 +43,7 @@ VS Code does not tell any extension where the pointer is: a panel only receives 
 |---|---|---|
 | Windows | Windows PowerShell | Tested |
 | macOS | `osascript` (JavaScript for Automation) | Written, **not tried on a Mac** |
-| Linux | `python3` with X11 | Written, **not tried on Linux** |
+| Linux | `python3` with X11 | Tried on one machine |
 
 On Linux under Wayland the helper talks to XWayland, which only knows the pointer position while it is over an X11 window. That covers the VS Code window itself unless it was started as a native Wayland client. If the helper cannot start (no `python3`, no X11 display), Milton notes it in his log, says so once and behaves as he does with tracking off.
 
@@ -70,6 +71,7 @@ The days are days on the calendar: opening and closing VS Code any number of tim
 </p>
 
 - He says each question, and then the answers to pick from take his screen, numbered. Pick one with a click, with its number, or with the arrow keys and Enter (click his panel first so that it has the keyboard).
+- The question stays above the answers where there is room for both. Where there is not, click him anywhere that is not an answer and he asks it again.
 - As in the game, the answer picked is then typed in as if by hand, key by key, before it is sent.
 - **Part one** is five questions out of eight. No answer is right; all are filed. It ends with the application turned down, and you are a candidate.
 - **Part two** asks about the same five things from another side and compares each answer with the one on file. However many contradictions he finds, he finds in the number a reason to grant the status.
@@ -123,6 +125,22 @@ The files stay on your machine; the extension does not distribute them. `WAV` (1
 **Who plays them.** The operating system (PowerShell on Windows, `afplay` on macOS, `paplay`, `pw-play` or `aplay` on Linux), not the panel: VS Code does not let a panel make a sound until it has been clicked, and the start-up would be mute. On Windows, PowerShell takes some three tenths of a second to start, too long for a blip that goes with a letter; so it is started at the beginning and kept open, and each sound after that starts within about 10 ms. There are two such processes, one for each voice, because a Windows program plays one sound at a time and it is the system that mixes what different programs play; that is how the eye's beep is heard over the letters without cutting them off. They close after two minutes without a sound and when Milton is switched off. On macOS and Linux the player is started for each sound, and that is **untested**.
 
 The blips of a sentence are not sent one by one. The panel says at which moment each letter will appear, and from that a single file is made with a blip at each of those moments and played once: the rhythm comes out exact even if the system is slow.
+
+## How he writes
+
+A sentence is never cut into pieces. Where it goes depends on the size of his screen and the length of what he has to say:
+
+1. **Under his eye**, if all of it fits there.
+2. **On the whole screen**, if it does not. His eye goes off the top, the sentence is written, and when it has been up long enough to be read his eye comes back, with the look he said it with.
+3. **Scrolling**, if it does not fit even there, which happens in the smallest panels. Each finished line stays up for at least 4 seconds before another pushes it off the top; if that means waiting, he waits.
+
+In a sidebar of ordinary size (337 × 199 pixels, with the display at 100%) about one line in sixteen fits under his eye, and five in six fit on the whole screen. Make his panel bigger and more of them leave his eye where it is.
+
+**How long it stays.** Between 3 and 8 seconds once it is written, depending on its length.
+
+**He finishes his sentences.** A click while he is writing does not cut him short: the rest of the sentence appears at once (one that scrolls goes on at its own pace), and the next click gets an answer. If something happens that deserves a remark while he is writing another, it waits until this one has been written and has been up for 2.5 seconds.
+
+With `milton.showCaption` on, what he says is also repeated in plain text under the terminal.
 
 ## How often he speaks
 

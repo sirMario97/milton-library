@@ -281,7 +281,7 @@
       const first = untilTyping();
       const t0 = D.time;
       const at = first ? first.at : [];
-      const chars = Array.from(D.speech.pages[0].join(''));
+      const chars = Array.from(D.speech.lines.join(''));
       let worst = 0;
       let k = 0;
       for (let i = 0; i < chars.length; i++) {
@@ -356,6 +356,187 @@
       check('the start-up text blips at that same pace, with a pause at each line end', bootAt.length === expected && Math.min.apply(null, bootSteps) >= 60, results.heard.boot + ' (expected ' + expected + ')');
       check('then the eye opens, which is a gesture, and only then is he ready', order === 'typing,wake,booted', order);
       check('asleep he is silent: dozing off and waking are the only gestures', asleep === 'sleep' && awake === 'sleep,wake', asleep + ' / ' + awake);
+    }
+
+    /* ------------------------------------------------ what he says, whole */
+    {
+      // A sentence is never cut into pieces: under his eye if it fits there,
+      // on the whole glass if it does not, and scrolling if it fits nowhere.
+      const fine = 1 / 60;
+      const crt = document.getElementById('crt');
+      const of = (type) => posted.filter((m) => m.type === type);
+      const SHORT = 'Your query?';
+      const LONG = 'You call it a draft. The parser calls it something else.';
+      const LONGEST = 'Ninguna contradicción. Ninguna persona es tan coherente. Aun así, no puedo probarlo. Rango de administrador concedido.';
+      const until = (done, seconds) => {
+        for (let t = 0; t < seconds && !done(); t += fine) D.step(fine);
+        return done();
+      };
+      const quiet = () => D.speech.phase === 'none';
+      /** The glass as it should look with just these lines on it, against what is on it. Returns how many pixels are missing. */
+      const missing = (lines, y0) => {
+        const L = D.layout;
+        const want = new Uint8Array(L.sw * L.sh);
+        lines.forEach((line, i) => globalThis.MiltonFont.draw(want, L.sw, L.sh, 3, y0 + i * 10, line, 4));
+        let n = 0;
+        for (let i = 0; i < want.length; i++) if (want[i] && !L.lv[i]) n++;
+        // and a letter that would fall off the right or the bottom edge is missing too
+        for (const line of lines) if (3 + Array.from(line).length * globalThis.MiltonFont.ADVANCE > L.sw + 1) n += 1000;
+        if (y0 + lines.length * 10 > L.sh + 1) n += 1000;
+        return n;
+      };
+      restart({ sleepAfter: 0 }, 51);
+      D.resizeTo({ w: 337, h: 199, dpr: 1 }); // a sidebar like the user's
+      D.advance(0.5);
+      D.blink.next = 1e9;
+
+      // a short remark keeps his eye
+      D.say(SHORT);
+      until(() => D.speech.phase === 'hold', 10);
+      const shortStays = !D.speech.full && !D.eyeAway && missing(D.speech.lines, D.layout.sh - D.layout.textH + 3) === 0;
+      until(quiet, 20);
+
+      // a long one takes the glass, all of it at once, with the eye gone before the first letter
+      posted.length = 0;
+      D.blink.next = 0;
+      D.say(LONG, { mood: 'amused' });
+      const started = until(() => D.speech.phase === 'typing', 3) && D.eyeAway;
+      const L = D.layout;
+      D.step(0.01);
+      const clean = !L.lv.some((v, i) => v && Math.floor(i / L.sw) < 3); // nothing left of him at the top
+      until(() => D.speech.phase === 'hold', 20);
+      D.step(0.01);
+      const top = Math.max(3, (L.sh - D.speech.lines.length * 10) >> 1);
+      const whole = D.speech.full && D.speech.lines.join(' ') === LONG && D.speechWindow().first === 0 && missing(D.speech.lines, top) === 0;
+      const lines = D.speech.lines.length;
+      D.advance(3);
+      const unseenSilent = of('gesture').length === 1 && of('gesture')[0].kind === 'mood' && D.blink.phase === 'idle'; // the look, as he began
+      until(quiet, 20);
+      D.step(0.01);
+      const back = !D.eyeAway && D.eye.moodName === 'amused' && L.lv.some((v, i) => v && Math.abs(Math.floor(i / L.sw) - L.sh / 2) < 4);
+
+      // at every size a panel can have: nothing cut, nothing gone before it could be read, and every letter heard on time
+      let sizes = 0;
+      let scrolled = 0;
+      let cutOff = 0;
+      let shortestStay = Infinity;
+      let worst = 0;
+      let longest = 0;
+      for (const dpr of [1, 1.25, 1.5, 2]) {
+        for (const [pw, ph] of [[170, 120], [200, 160], [250, 130], [300, 110], [300, 150], [337, 199], [300, 300], [600, 500]]) {
+          D.resizeTo({ w: pw, h: ph, dpr });
+          D.advance(0.4);
+          for (const text of [SHORT, LONG, LONGEST]) {
+            sizes++;
+            posted.length = 0;
+            D.say(text);
+            until(() => D.speech.phase === 'typing', 3);
+            const t0 = D.time;
+            const at = of('typing')[0].at;
+            const s = D.speech;
+            if (s.lines.join('').replace(/ /g, '') !== text.replace(/ /g, '')) cutOff++;
+            const finished = []; // when the last letter of each line was written
+            const ends = s.lines.map((line, i) => s.lines.slice(0, i + 1).join('').length);
+            let gone = 0; // lines pushed off the top so far
+            let heard = 0;
+            let letters = 0; // seen so far, leaving out the spaces
+            const solid = s.lines.join('');
+            let counted = 0;
+            while (s.phase === 'typing' && D.time - t0 < 60) {
+              D.step(fine);
+              const v = D.speechWindow();
+              ends.forEach((end, i) => {
+                if (finished[i] === undefined && s.typed >= end - 1e-6) finished[i] = D.time;
+              });
+              for (; gone < v.first; gone++) shortestStay = Math.min(shortestStay, D.time - finished[gone]);
+              const shown = Math.min(solid.length, Math.floor(s.typed === Infinity ? solid.length : s.typed + 1e-6));
+              while (counted < shown) if (solid[counted++].trim()) letters++;
+              while (heard < at.length && at[heard] / 1000 <= D.time - t0 + 1e-6) heard++;
+              worst = Math.max(worst, Math.abs(heard - letters));
+            }
+            if (gone) scrolled++;
+            longest = Math.max(longest, D.time - t0);
+            const v = D.speechWindow();
+            const rows = s.full ? D.layout.bootRows : D.layout.rows;
+            D.step(0.01);
+            const y0 = s.full ? Math.max(3, (D.layout.sh - Math.min(s.lines.length, rows) * 10) >> 1) : D.layout.sh - D.layout.textH + 3;
+            if (v.cur !== s.lines.length - 1 || missing(s.lines.slice(v.first), y0)) cutOff++;
+            until(quiet, 20);
+          }
+        }
+      }
+
+      // he finishes his sentence: a click hurries it, another remark waits for it
+      D.resizeTo({ w: 337, h: 199, dpr: 1 });
+      D.advance(0.5);
+      const onCase = () => {
+        const G = D.layout;
+        const sc = G.P / G.dpr;
+        crt.dispatchEvent(new MouseEvent('click', { clientX: G.cssLeft + (G.mx + 2) * sc, clientY: G.cssTop + (G.my + 2) * sc, bubbles: true }));
+      };
+      D.message({ type: 'say', text: LONG });
+      until(() => D.speech.typed > 10, 5);
+      posted.length = 0;
+      onCase();
+      const hurried = D.speech.phase === 'hold' && D.speech.text === LONG && of('poke').length === 0 && of('typing').some((m) => m.stop);
+      onCase();
+      const thenAnswers = of('poke').length === 1;
+      until(quiet, 20);
+      D.message({ type: 'say', text: LONG });
+      until(() => D.speech.typed > 10, 5);
+      D.message({ type: 'say', text: SHORT });
+      const goesOn = D.speech.text === LONG && until(() => D.speech.phase === 'hold', 20) && D.speech.text === LONG;
+      const held = D.time;
+      const waited = until(() => D.speech.text === SHORT, 10) && D.time - held > 2;
+      until(quiet, 20);
+
+      // the panel changes size in mid-sentence
+      D.message({ type: 'say', text: LONG });
+      until(() => D.speech.typed > 10, 5);
+      D.resizeTo({ w: 300, h: 300, dpr: 1 });
+      D.advance(0.5);
+      const relaid = D.speech.phase === 'hold' && D.speech.lines.join(' ') === LONG;
+      until(quiet, 20);
+
+      // a question there is no room for above its answers can be asked for again
+      D.resizeTo({ w: 300, h: 150, dpr: 1 });
+      D.advance(0.5);
+      const question = 'The tests passed and it failed anyway. Were the tests wrong?';
+      let peeked = false;
+      D.message({ type: 'menu', id: 'again', say: question, question, options: ['Yes', 'No', 'It depends'] });
+      until(() => D.speech.phase === 'typing', 5);
+      until(() => {
+        peeked = peeked || !(D.eyeAway || D.menu.open);
+        return D.menu.open;
+      }, 40);
+      const outOfSight = D.menu.unseen && D.menu.rows.every((row) => row.option >= 0);
+      onCase();
+      const asksAgain = !D.menu.open && D.speech.text === question && until(() => D.menu.open, 40) && D.menu.id === 'again' && D.menu.options.length === 3;
+      D.message({ type: 'menu', close: true });
+      // (and one that is in sight is not)
+      D.resizeTo({ w: 337, h: 199, dpr: 1 });
+      D.advance(0.5);
+      D.message({ type: 'menu', id: 'seen', question: 'Do you write comments?', options: ['Yes', 'No'] });
+      D.advance(0.1);
+      const inSight = D.menu.open && !D.menu.unseen && D.menu.rows[0].dim;
+      onCase();
+      const stays = D.menu.open;
+      D.message({ type: 'menu', close: true });
+      D.resizeTo(null);
+      D.advance(1);
+
+      results.whole = { screen: L.bootCols + ' x ' + L.bootRows, lines, sizes, scrolled, shortestStay: +shortestStay.toFixed(2), worst, longestSeconds: +longest.toFixed(1) };
+      check('a short remark is written under his eye', shortStays);
+      check('one that does not fit there has the whole glass, all of it at once, and his eye is gone before the first letter', started && clean && whole, [started, clean, whole].join(' ') + ', ' + lines + ' lines on ' + results.whole.screen);
+      check('an eye that is not on the glass neither blinks nor is heard, and comes back with the look he said it with', unseenSilent && back, [unseenSilent, back].join(' '));
+      check('at every size of panel every letter is written and none is cut off', cutOff === 0, cutOff + ' of ' + sizes);
+      check('when it has to scroll, a finished line stays for 4 s or more', scrolled > 10 && shortestStay >= D.LINE_STAY - 0.05, shortestStay.toFixed(2) + ' s at the least, in ' + scrolled + ' that scrolled');
+      check('and the blips keep step with the letters all the same', worst <= 1, worst);
+      check('clicked in mid-sentence he finishes it at once; clicked again he answers', hurried && thenAnswers, [hurried, thenAnswers].join(' '));
+      check('another remark waits until he has finished this one and it could be read', goesOn && waited, [goesOn, waited].join(' '));
+      check('a panel that changes size in mid-sentence loses none of it', relaid);
+      check('the answers follow the question without his eye coming in between', !peeked);
+      check('a question out of sight is asked again with a click that is no answer; one in sight is not', outOfSight && asksAgain && inSight && stays, [outOfSight, asksAgain, inSight, stays].join(' '));
     }
 
     /* ------------------------------------------------------ being answered */

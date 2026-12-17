@@ -930,7 +930,7 @@ test('controller: the light switches him off and on, with a sound each way, and 
   view.fromPage({ type: 'ready' });
   view.fromPage({ type: 'booted' });
   assert.strictEqual(controller.watching(), true);
-  assert.deepStrictEqual(played, ['powerOn@0.18'], 'starting up makes the switch-on sound, at the default volume');
+  assert.deepStrictEqual(played, ['powerOn@0.09'], 'starting up makes the switch-on sound, at the default volume');
 
   // Collapsed or hidden, his page is thrown away: his screen has gone off, and that is heard.
   // Shown again, the page is loaded afresh: he switches back on, without the start-up text this
@@ -938,7 +938,7 @@ test('controller: the light switches him off and on, with a sound each way, and 
   view.visible = false;
   view.onDidChangeVisibility.fire();
   view.onDidChangeVisibility.fire();
-  assert.deepStrictEqual(played, ['powerOn@0.18', 'powerOff@0.18'], 'once, however often VS Code says so');
+  assert.deepStrictEqual(played, ['powerOn@0.09', 'powerOff@0.09'], 'once, however often VS Code says so');
   let warmed = 0;
   controller.sounds.warm = () => warmed++;
   view.visible = true;
@@ -947,12 +947,12 @@ test('controller: the light switches him off and on, with a sound each way, and 
   view.posted.length = 0;
   view.fromPage({ type: 'ready' });
   assert.strictEqual(view.posted.find((m) => m.type === 'boot').quick, true);
-  assert.deepStrictEqual(played, ['powerOn@0.18', 'powerOff@0.18', 'powerOn@0.18']);
+  assert.deepStrictEqual(played, ['powerOn@0.09', 'powerOff@0.09', 'powerOn@0.09']);
   // ... a second Milton's too, and its going off when its tab is closed
   const another = controller.openPanel();
   another.fromPage({ type: 'ready' });
   another.onDidDispose.fire();
-  assert.deepStrictEqual(played.slice(3), ['powerOn@0.18', 'powerOff@0.18']);
+  assert.deepStrictEqual(played.slice(3), ['powerOn@0.09', 'powerOff@0.09']);
   // one that never came on makes no sound going
   const unseen = controller.openPanel();
   unseen.onDidDispose.fire();
@@ -961,7 +961,7 @@ test('controller: the light switches him off and on, with a sound each way, and 
 
   view.posted.length = 0;
   view.fromPage({ type: 'power', on: false });
-  assert.deepStrictEqual(played, ['powerOn@0.18', 'powerOff@0.18']);
+  assert.deepStrictEqual(played, ['powerOn@0.09', 'powerOff@0.09']);
   assert.ok(view.posted.some((m) => m.type === 'power' && m.on === false), 'the screen is told to go dark');
   assert.strictEqual(controller.poweredOff, true);
   assert.strictEqual(context.globalState.get('milton.poweredOff'), true);
@@ -1350,13 +1350,13 @@ test('controller: his writing and his eye are heard, from one Milton at a time',
   view.fromPage({ type: 'gesture', kind: 'blink' });
   view.fromPage({ type: 'typing', at: [90, 157, 223] });
   view.fromPage({ type: 'typing', stop: true });
-  assert.deepStrictEqual(heard, ['move@0.18/game', 'type3@0.18/game', 'hush']);
+  assert.deepStrictEqual(heard, ['move@0.09/game', 'type3@0.09/game', 'hush']);
 
   // a second Milton blinks and writes for itself; once its screen has come on, only the first one in sight is heard
   heard.length = 0;
   const panel = controller.openPanel();
   panel.fromPage({ type: 'ready' });
-  assert.deepStrictEqual(heard, ['powerOn@0.18/game']);
+  assert.deepStrictEqual(heard, ['powerOn@0.09/game']);
   heard.length = 0;
   panel.fromPage({ type: 'gesture', kind: 'blink' });
   panel.fromPage({ type: 'typing', at: [90] });
@@ -1364,7 +1364,7 @@ test('controller: his writing and his eye are heard, from one Milton at a time',
   view.visible = false;
   view.onDidChangeVisibility.fire();
   panel.fromPage({ type: 'gesture', kind: 'mood' });
-  assert.deepStrictEqual(heard, ['powerOff@0.18/game', 'move@0.18/game'], 'the first is heard going off, and the one left in sight takes over');
+  assert.deepStrictEqual(heard, ['powerOff@0.09/game', 'move@0.09/game'], 'the first is heard going off, and the one left in sight takes over');
   view.visible = true;
 
   // each kind has its own volume, and its own way of being silent
@@ -1374,10 +1374,10 @@ test('controller: his writing and his eye are heard, from one Milton at a time',
   await config.update('gameSounds', false);
   view.fromPage({ type: 'gesture', kind: 'blink' });
   view.fromPage({ type: 'typing', at: [90, 157] });
-  assert.deepStrictEqual(heard, ['move@0.09/synth']);
+  assert.deepStrictEqual(heard, ['move@0.045/synth']);
   await config.update('typingVolume', 200);
   view.fromPage({ type: 'typing', at: [90, 157] });
-  assert.strictEqual(heard[1], 'type2@0.36/synth');
+  assert.strictEqual(heard[1], 'type2@0.18/synth');
   view.fromPage({ type: 'typing', at: 'nonsense' });
   assert.strictEqual(heard.length, 2);
   // the page says when it sent the moments; the time the message took is taken off them
@@ -1396,9 +1396,9 @@ test('controller: his writing and his eye are heard, from one Milton at a time',
   panel.onDidDispose.fire();
   view.visible = false;
   view.onDidChangeVisibility.fire();
-  assert.deepStrictEqual(heard, ['powerOff@0.18/synth', 'hush']);
+  assert.deepStrictEqual(heard, ['powerOff@0.09/synth', 'hush']);
   view.fromPage({ type: 'gesture', kind: 'blink' });
-  assert.deepStrictEqual(heard, ['powerOff@0.18/synth', 'hush'], 'and a hidden Milton makes no sound');
+  assert.deepStrictEqual(heard, ['powerOff@0.09/synth', 'hush'], 'and a hidden Milton makes no sound');
   view.visible = true;
 
   // switched off, or with sounds turned off, nothing

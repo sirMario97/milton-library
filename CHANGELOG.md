@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **What he says can be read whole.** A sentence that did not fit under his eye used to be shown in pieces of one to three lines, up to a dozen of them in a small panel. Now his eye leaves the screen to the sentence and comes back when it has been read. In the smallest panels, where a long one does not fit even so, it scrolls, and each line stays up for at least 4 seconds. Short remarks are still written under his eye.
+- **He finishes his sentences.** A click or another remark used to cut off the one he was writing. Now a click makes the rest of it appear at once, and another remark waits for its turn.
+- **The question stays in sight** above its answers in more sizes of panel, and where there is no room for both, a click outside the answers has him ask it again.
+- **The sounds are half as loud** by default: `milton.soundVolume` is now 9 (it was 18). If you had set it yourself, it stays as you left it.
+- Linux is no longer untested: he has been tried there and works.
+
 ## 0.2.0
 
 The first version on the Marketplace, marked there as a preview: it has not been tried on macOS or Linux yet.
