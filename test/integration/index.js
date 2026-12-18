@@ -569,6 +569,58 @@ async function run() {
     return line.text;
   });
 
+  await check('with the window in the background he rests: silent, his eye shut, the pointer unread; back in front, so is he', async () => {
+    // (the tests' own window may never have had the focus; the controller is told where it is)
+    const { GRACE } = require('../../src/controller');
+    const sounds = controller.sounds;
+    const tools = devtools.port ? await devtools.connect() : null;
+    const tracked = ['win32', 'darwin', 'linux'].includes(process.platform);
+    const grace = Object.assign({}, GRACE);
+    Object.assign(GRACE, { rest: 600, pointer: 1500 });
+    const real = vscode.window.state;
+    try {
+      if (tools) await waitFor('him to finish what he was saying', async () => !(await tools.rest()).speaking, 40000);
+      await quiet();
+      if (tracked) await waitFor('the helper to be running', () => controller.pointer.running, 8000);
+      const awake = tools ? await tools.rest(1000) : null;
+      const before = JSON.stringify(sounds.counts);
+
+      controller.focusOverride = false;
+      controller.onWindowState(real);
+      assert.strictEqual(controller.away, true);
+      assert.strictEqual(controller.watching(), false);
+      assert.strictEqual(await controller.playSound('move'), null, 'a sound from a window nobody is at');
+      freeBrain();
+      controller.lastSaid = null;
+      controller.brain.trigger('taskFailed', { code: 1 });
+      assert.strictEqual(controller.lastSaid, null, 'a remark to a window nobody is at');
+      await waitFor('his eye to be told to shut', () => controller.resting, 3000);
+      if (tools) await waitFor('his eye to shut', async () => (await tools.rest()).dozing, 6000);
+      await waitFor('the helper to be let go', () => !controller.pointer.running, 8000);
+      const samples = controller.stats.pointerSamples;
+      const asleep = tools ? await tools.rest(2000) : null;
+      assert.strictEqual(controller.stats.pointerSamples, samples, 'the pointer was read while he rested');
+      assert.strictEqual(JSON.stringify(sounds.counts), before, 'something was heard while he rested');
+      // awake his clock moves at every frame; asleep, four times a second
+      if (tools) assert.ok(awake.steps >= 20 && asleep.steps >= 4 && asleep.steps <= 12, 'steps of his clock: ' + awake.steps + ' in a second awake, ' + asleep.steps + ' in two asleep');
+
+      controller.focusOverride = true;
+      controller.onWindowState(real);
+      assert.strictEqual(controller.away, false);
+      if (tools) await waitFor('his eye to open', async () => ((r) => !r.asleep && !r.resting && r.open > 0.8)(await tools.rest()), 4000);
+      if (tracked) await waitFor('the helper to come back', () => controller.pointer.running, 8000);
+      const back = tools ? await tools.rest(1000) : null;
+      if (tools) assert.ok(back.steps >= 20, 'back in front his clock moved ' + back.steps + ' times in a second');
+      return (tools ? 'his clock: ' + awake.steps + ' steps a second awake, ' + asleep.steps / 2 + ' resting, ' + back.steps + ' back in front; ' : '') + 'VS Code says of this window: focused ' + real.focused + ', active ' + real.active;
+    } finally {
+      Object.assign(GRACE, grace);
+      controller.focusOverride = true;
+      controller.onWindowState(real);
+      if (tools) tools.close();
+      await quiet();
+    }
+  });
+
   await check('switching off silences him and stops the helper; switching on boots him again', async () => {
     const booted = controller.stats.booted;
     await vscode.commands.executeCommand('milton.powerOff');

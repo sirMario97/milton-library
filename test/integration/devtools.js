@@ -111,6 +111,26 @@ const MENU = `(() => {
   };
 })()`;
 
+/**
+ * Runs inside Milton's webview: whether his eye is shut, and how often his
+ * clock moves. It is looked at every few milliseconds for the time given; the
+ * count is how many times it had moved on.
+ */
+const REST = (ms) => `new Promise((resolve) => {
+  const D = document.getElementById('active-frame').contentWindow.MiltonDebug;
+  const started = performance.now();
+  let last = D.time;
+  let steps = 0;
+  (function look() {
+    if (D.time !== last) {
+      last = D.time;
+      steps++;
+    }
+    if (performance.now() - started < ${Number(ms) || 0}) setTimeout(look, 4);
+    else resolve({ asleep: D.asleep, resting: D.resting, dozing: D.dozing, open: D.eye.awake, speaking: D.speech.phase !== 'none', steps });
+  })();
+})`;
+
 /** Runs inside Milton's webview: start noting, frame by frame, the size the page has and how wide the monitor is drawn. */
 const RECORD = `(() => {
   const w = document.getElementById('active-frame').contentWindow;
@@ -172,7 +192,7 @@ const WORKBENCH = `(() => {
 
 /**
  * Connect to the workbench and to Milton's webview.
- * @returns {Promise<null | {workbench: Function, milton: Function, look: Function, menu: Function, record: Function, recorded: Function, corner: Function, mouse: Function, close: Function}>} null when no port was given
+ * @returns {Promise<null | {workbench: Function, milton: Function, look: Function, menu: Function, rest: Function, record: Function, recorded: Function, corner: Function, mouse: Function, close: Function}>} null when no port was given
  */
 async function connect() {
   if (!PORT) return null;
@@ -200,6 +220,8 @@ async function connect() {
     look: (show) => view.evaluate(LOOK(show)),
     /** The answers on his screen, and where to click for the first. */
     menu: () => view.evaluate(MENU),
+    /** Whether his eye is shut; rest(ms) also counts the steps of his clock in that time. */
+    rest: (ms) => view.evaluate(REST(ms)),
     /** Start noting what the page draws at every frame; recorded() hands the notes over and starts afresh. */
     record: () => view.evaluate(RECORD),
     recorded: () => view.evaluate(RECORDED),

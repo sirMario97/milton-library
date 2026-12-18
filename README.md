@@ -27,7 +27,7 @@ It is a fan project inspired by the **Milton Library Assistant** from *The Talos
 - **A terminal drawn by hand, pixel by pixel.** Beige case, built-in keyboard, a blue light and a black screen with cream text, like the terminals in the game. The case also comes in dark blue, gold and black, each of which goes with a rank. It fits itself to the size of its panel and works on light and dark themes.
 - **Milton's eye.** It is built out of tiny characters, like the ASCII-art eye of the original, at any size. It blinks three or four times a minute, narrows when he is bored and opens wide when something goes wrong.
 - **He pays attention.** He follows the mouse across the whole screen and the text cursor while you type, and turns towards the panel when a build or a task starts, upwards when a debug session begins, towards the Explorer when you create or delete a file. He does not hang on your every move, though: part of the time he looks wherever he likes.
-- **He falls asleep and wakes by himself.** After five minutes without activity he dozes off. He sleeps for five minutes, wakes to see whether anything has changed and, if not, dozes off again. Any activity wakes him at once.
+- **He rests when nobody is there.** With the VS Code window in the background or minimised his eye shuts: no sounds, no remarks, and nothing reading the mouse. He is back the moment the window is. With the window in front but nothing happening for five minutes he dozes off too; every five minutes he opens his eye for a few seconds, in silence, and shuts it again. Anything you do wakes him at once.
 - **He speaks.** He writes his remarks on the screen, a letter at a time, with a blip for each letter, and a long one takes the whole screen so that you can read all of it: when you save a file with errors, when you finally fix them, when you write a `TODO`, when a task fails, when you start debugging, when you are still there in the small hours. In English or Spanish, and not too often: at least three minutes pass between one unprompted remark and the next.
 - **He remembers.** He keeps count of your sessions, your `TODO`s and the times you saved with errors, and says so (`Checking user.prof...`).
 - **He answers.** Click the terminal and he says something; sometimes it is a line from the game. Click his eye if you want to annoy him.
@@ -99,8 +99,9 @@ The certification, the case colours and `user.prof` are also in the **…** menu
 | `milton.showCaption` | repeat what he says in plain text under the terminal | off |
 | `milton.followEditor` | follow the text cursor and what you hover or scroll | on |
 | `milton.globalMouseTracking` | follow the mouse anywhere on screen | on |
+| `milton.restInBackground` | rest while the VS Code window is in the background or minimised: eye shut, no sounds, no remarks, the mouse not read | on |
 | `milton.sleepAfterMinutes` | idle minutes before he dozes off; `0` = never | `5` |
-| `milton.sleepForMinutes` | minutes a nap lasts; `0` = until you do something | `5` |
+| `milton.sleepForMinutes` | minutes from one look around to the next while he sleeps; `0` = he sleeps until you do something | `5` |
 | `milton.sound` | all of his sounds | on |
 | `milton.soundVolume` | overall volume, `0` to `100` | `9` |
 | `milton.typingVolume` | the blip of each letter and the tap of each key of an answer, `0` (silent) to `200` | `100` |
@@ -133,10 +134,10 @@ The extension sends nothing anywhere. It watches editor events (saves, error cou
 
 It runs two kinds of system process, all of them local:
 
-- one that reads the position of the mouse pointer, and nothing else, while whole-screen tracking is on and a Milton is in sight;
+- one that reads the position of the mouse pointer, and nothing else, while whole-screen tracking is on and a Milton is in sight and awake, in a window that is not in the background;
 - the ones that play his sounds: on Windows two, which stay open while he is making sounds and close after two minutes of silence; on macOS and Linux one for each sound, which lasts as long as the sound does.
 
-Switched off, Milton runs none of them. The first time the pointer helper starts, a notification explains it and offers a button to stop it.
+Switched off, Milton runs none of them. Asleep, or in a window that is in the background, he stops the first within 20 seconds and makes no sound, so the others close as well ([details](docs/BEHAVIOUR.md#when-he-rests)). The first time the pointer helper starts, a notification explains it and offers a button to stop it.
 
 ## Development
 

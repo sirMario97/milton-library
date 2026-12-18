@@ -261,6 +261,23 @@
   let lastSignOfLife = 0;
   let asleep = false;
   let fellAsleepAt = 0;
+  /** When the nap began: he may have opened his eye and shut it again since. */
+  let dozedAt = 0;
+  /**
+   * Up in the middle of a nap, with nobody there: until when (-1 = he is
+   * not). He stirred by himself, or had something to say; either way he
+   * makes no sound, and goes back to sleep.
+   */
+  let stirUntil = -1;
+  /** The host says nobody is at this window (it is in the background): he rests until it says otherwise. */
+  let resting = false;
+  /** Seconds a look around lasts when he stirs by himself, and that he stays up after saying something in his sleep. */
+  const STIR = 10;
+  const STIR_AFTER_WORDS = 4;
+  /** A nap shorter than this ends without a sound: whoever woke him had hardly gone. */
+  const WAKE_HEARD = 60;
+  /** Milliseconds from one step to the next while his eye is shut: nothing moves then but the z's and the light. */
+  const DOZE_TICK = 250;
   let power = 0; // CRT warm-up, 0 = dark glass, 1 = on
   let reveal = 0; // 0 = eye centred, 1 = eye moved up to make room for text under it
   let away = 0; // 1 = eye gone off the top: what he is saying takes the whole glass
@@ -275,6 +292,7 @@
     end: 0, // and when the last one is finished
     full: false, // written on the whole glass, his eye out of the way, and not under his eye
     typed: 0, // letters on the glass so far
+    instant: false, // it appears a line at a time and in silence, not letter by letter (see unwritten)
     phase: 'none', // none | wait | typing | hold | out
     t: 0,
     hold: 0,
@@ -719,6 +737,7 @@
    * browser paints: the picture never lags behind the edge being dragged.
    */
   function onResize() {
+    kick(); // asleep or not, the picture follows the edge being dragged
     const real = viewport();
     const dpr = real.dpr;
     const { w, h } = steadySize(real.w, real.h);
@@ -1074,16 +1093,33 @@
    * Pointer bookkeeping
    * ================================================================== */
 
+  /** Somebody is there: the mouse moved, a key was pressed, something happened in the editor. */
   function signOfLife() {
+    if (resting) return; // the window is in the background: whatever moves is not meant for him
     lastSignOfLife = T;
     if (asleep) wake();
+    else if (stirUntil >= 0) {
+      // he was up by himself, and now there is somebody
+      stirUntil = -1;
+      blink.next = T + firstBlink();
+      post({ type: 'woke', napped: T - dozedAt, self: false });
+    }
   }
 
-  /** Doze off: the lids come down, and from now on he makes no sound. */
-  function fallAsleep() {
+  /**
+   * Doze off: the lids come down, and from now on he makes no sound.
+   * @param {boolean} [quiet] not even that of his eye closing: nobody is there to hear it
+   */
+  function fallAsleep(quiet) {
     if (asleep || boot.phase !== 'done' || menu.open) return;
     endLeak();
-    gesture('sleep');
+    if (!quiet) gesture('sleep');
+    if (stirUntil < 0) {
+      // a nap begins (and does not merely go on after a look around): the host stops reading the pointer for him
+      dozedAt = T;
+      post({ type: 'dozed' });
+    }
+    stirUntil = -1;
     asleep = true;
     fellAsleepAt = T;
   }
@@ -1092,16 +1128,56 @@
   function wake(self) {
     if (!asleep) return;
     asleep = false;
-    lastSignOfLife = T;
-    blink.next = T + firstBlink();
-    gesture('wake');
+    kick();
     if (self) {
-      // nothing woke him, so there is nothing to look at: have a look around
+      // Nothing woke him, so there is nothing to look at and nobody to hear
+      // him: a look around, in silence, and back to sleep.
+      stirUntil = T + STIR;
       attention.mode = 'wander';
-      attention.until = T + 5 + rng() * 4;
+      attention.until = stirUntil + 1;
       idle.until = 0;
+      blink.next = T + STIR * (0.3 + 0.4 * rng());
+    } else {
+      stirUntil = -1;
+      lastSignOfLife = T;
+      blink.next = T + firstBlink();
+      if (T - dozedAt >= WAKE_HEARD) gesture('wake');
     }
-    post({ type: 'woke', napped: T - fellAsleepAt, self: !!self });
+    post({ type: 'woke', napped: T - dozedAt, self: !!self });
+  }
+
+  /**
+   * The host says whether anybody is at this window. With nobody there he
+   * rests: no sound, nothing written a letter at a time, and his eye shut
+   * as soon as what was on the glass has had its time (see updateEye).
+   * @param {boolean} on
+   */
+  function setResting(on) {
+    on = !!on;
+    if (on === resting) return;
+    resting = on;
+    if (on && speech.phase === 'typing') {
+      // what he was writing is there at once, and in silence (one that has to scroll goes on a line at a time)
+      hushTyping();
+      speech.instant = true;
+      if (speech.lines.length <= speechRows()) finishTyping();
+    }
+    if (!on) signOfLife(); // whoever was away is back
+  }
+
+  /**
+   * Something happened in the window that may be nobody's doing: a build
+   * ended, a file appeared. Awake, he looks. Asleep, he opens his eye to
+   * look, in silence, and shuts it again. It does not mean somebody is
+   * there, and it does not keep him from dozing off.
+   */
+  function notice() {
+    if (resting) return;
+    if (asleep) wake(true);
+    if (stirUntil < 0) return;
+    stirUntil = Math.max(stirUntil, T + STIR / 2);
+    attention.mode = 'follow';
+    attention.until = stirUntil;
   }
 
   /** The mouse moved over the panel. */
@@ -1392,12 +1468,14 @@
   /**
    * Tell the host that the eye did something: in the game the terminal gives
    * a short low beep whenever its eye moves, and the host plays it. Only an
-   * eye that is on the screen makes a sound, and not one that is asleep.
+   * eye that is on the screen makes a sound, and not one that is asleep,
+   * nor one with nobody there to hear it.
    * @param {'blink' | 'mood' | 'wake' | 'sleep'} kind
    */
   function gesture(kind) {
     if (boot.phase !== 'done' && boot.phase !== 'wake') return;
     if (asleep && kind !== 'wake') return;
+    if (resting || stirUntil >= 0) return;
     if (eyeAway() && speech.phase !== 'wait') return;
     post({ type: 'gesture', kind });
   }
@@ -1485,11 +1563,18 @@
     eye.awake += ((eyesOpen ? 1 : 0) - eye.awake) * approach(dt, eyesOpen ? 0.16 : 0.5);
     updateBlink(dt);
 
-    // With nobody around he dozes off, sleeps for a while, wakes to see
-    // whether anything has changed, and dozes off again.
+    // With nobody around he dozes off. Now and then he opens his eye, sees
+    // that nothing has changed, and shuts it again. In a window that is in
+    // the background he does not even do that.
+    const occupied = speech.phase !== 'none' || menu.open || !!menu.asked;
     if (asleep) {
-      if (cfg.sleepFor > 0 && T - fellAsleepAt >= cfg.sleepFor) wake(true);
-    } else if (!menu.open && !menu.asked && cfg.sleepAfter > 0 && T - lastSignOfLife > cfg.sleepAfter) {
+      if (!resting && cfg.sleepFor > 0 && T - fellAsleepAt >= cfg.sleepFor) wake(true);
+    } else if (resting) {
+      if (!occupied) fallAsleep(true); // once what was on the glass has had its time
+    } else if (stirUntil >= 0) {
+      if (occupied) stirUntil = Math.max(stirUntil, T + STIR_AFTER_WORDS);
+      else if (T >= stirUntil) fallAsleep(true);
+    } else if (!occupied && cfg.sleepAfter > 0 && T - lastSignOfLife > cfg.sleepAfter) {
       fallAsleep();
     }
   }
@@ -1512,6 +1597,13 @@
 
   /** He is in the middle of a sentence. */
   const writing = () => speech.phase === 'wait' || speech.phase === 'typing';
+
+  /**
+   * What he says now appears a line at a time and in silence: no motion is
+   * wanted, or nobody is there to watch it being written (the window is in
+   * the background, or he is saying it in the middle of a nap).
+   */
+  const unwritten = () => cfg.reducedMotion || resting || stirUntil >= 0;
 
   /** His eye has left the glass to what he is saying (or is on its way out). */
   const eyeAway = () => speech.full && (writing() || speech.phase === 'hold');
@@ -1542,7 +1634,10 @@
     setCaption(text);
     lastSignOfLife = T;
     if (asleep) {
-      asleep = false; // being spoken through wakes him, but it is not the user's doing
+      // being spoken through wakes him, but it is not the user's doing: once it is said, he goes back to sleep
+      asleep = false;
+      stirUntil = T;
+      kick();
     }
     if (opts.mood) setMood(opts.mood, opts.moodSeconds || 6);
     hushTyping();
@@ -1596,7 +1691,7 @@
     const ends = [];
     s.starts = s.lines.map((line, i) => {
       const from = Math.max(i ? ends[i - 1] : 0, i >= rows ? ends[i - rows] + LINE_STAY : 0);
-      ends.push(from + (cfg.reducedMotion ? 0 : Font.length(line) / s.cps));
+      ends.push(from + (s.instant ? 0 : Font.length(line) / s.cps));
       return from;
     });
     s.end = ends[ends.length - 1];
@@ -1608,7 +1703,7 @@
     let n = 0;
     for (let i = 0; i < s.lines.length && t >= s.starts[i]; i++) {
       const whole = Font.length(s.lines[i]);
-      n += cfg.reducedMotion ? whole : Math.min(whole, (t - s.starts[i]) * s.cps);
+      n += s.instant ? whole : Math.min(whole, (t - s.starts[i]) * s.cps);
     }
     return n;
   }
@@ -1620,10 +1715,11 @@
   function startTyping() {
     const s = speech;
     s.phase = 'typing';
+    s.instant = unwritten();
     schedule();
-    s.t = cfg.reducedMotion ? 0 : -TYPE_LEAD;
+    s.t = s.instant ? 0 : -TYPE_LEAD;
     s.typed = typedAt(s.t);
-    if (cfg.reducedMotion) return; // whole lines at a time, and in silence
+    if (s.instant) return; // whole lines at a time, and in silence
     const at = [];
     s.lines.forEach((line, i) => {
       Array.from(line).forEach((ch, k) => {
@@ -1747,6 +1843,7 @@
     speech.next = null;
     reveal = away = 0;
     asleep = false;
+    stirUntil = -1;
     eye.awake = 0;
     lastSignOfLife = T;
     if (cfg.reducedMotion) {
@@ -1768,6 +1865,7 @@
     if (boot.phase === 'off') return;
     if (boot.phase !== 'shutdown') boot.was = boot.phase;
     asleep = false;
+    stirUntil = -1;
     hushTyping();
     endLeak();
     closeMenu();
@@ -2709,7 +2807,7 @@
       eyeCentreY(),
       s.phase,
       Math.floor(Math.min(s.typed, 9999)),
-      Math.floor(T * 2.2) % 2,
+      s.phase === 'hold' || menu.open ? Math.floor(T * 2.2) % 2 : 0, // the cursor after his words, or on the line to pick
       boot.phase,
       boot.cur,
       Math.floor(Math.min(boot.typed, 9999)),
@@ -2746,14 +2844,39 @@
 
   let lastFrame = 0;
   let running = false;
-  /** The real-time loop: one step of the simulation, at most every 22 ms. */
+  let dozeTimer = 0;
+
+  /**
+   * His eye is shut and nothing else is on the glass: all that moves is the
+   * z's and the light on the case, a few times a second. There is no need
+   * to look sixty times a second whether anything has changed.
+   */
+  const dozing = () =>
+    asleep && eye.awake < 0.02 && boot.phase === 'done' && speech.phase === 'none' && !menu.open && !menu.asked && T >= glitch.until && !needsLayout && settleAt === Infinity;
+
+  /** The real-time loop: one step of the simulation, at most every 22 ms; while he sleeps, every DOZE_TICK. */
   function frame(now) {
     if (!running) return;
     const elapsed = now - lastFrame;
     if (elapsed >= 22) {
       lastFrame = now;
-      step(Math.min(0.1, elapsed / 1000));
+      // Awake, a frame that comes late does not make him jump. Asleep, his
+      // clock keeps up with the one on the wall, however seldom it is looked at.
+      step(dozing() ? Math.max(0, elapsed / 1000) : Math.min(0.1, elapsed / 1000));
     }
+    if (dozing()) {
+      dozeTimer = setTimeout(() => {
+        dozeTimer = 0;
+        frame(performance.now());
+      }, DOZE_TICK);
+    } else requestAnimationFrame(frame);
+  }
+
+  /** Something happened: do not wait for the slow clock. */
+  function kick() {
+    if (!dozeTimer) return;
+    clearTimeout(dozeTimer);
+    dozeTimer = 0;
     requestAnimationFrame(frame);
   }
 
@@ -2826,7 +2949,7 @@
           focus.holdUntil = T + 1.6;
           grabAttention(4);
         }
-        signOfLife();
+        notice();
         break;
       case 'power':
         if (!msg.on) shutDown(!!msg.instant);
@@ -2856,9 +2979,14 @@
       case 'sleep':
         fallAsleep();
         break;
+      case 'rest':
+        // the window went to the background, or came back
+        setResting(msg.on);
+        break;
       default:
         break;
     }
+    kick(); // whatever it was, it is acted on now and not at the next tick of a sleeper's clock
   }
 
   /* ====================================================================
@@ -2930,6 +3058,7 @@
     window.addEventListener('message', (ev) => onMessage(ev.data));
     window.addEventListener('contextmenu', (ev) => ev.preventDefault());
     canvas.addEventListener('click', (ev) => {
+      signOfLife();
       const target = hitTest(ev);
       // with lines up to pick from, a click is an answer (the light is still the switch)
       if (menu.open && target !== 'power') {
@@ -2939,6 +3068,7 @@
       } else if (target) poke(target);
     });
     window.addEventListener('keydown', (ev) => {
+      signOfLife();
       if (menuKey(ev.key)) ev.preventDefault();
     });
     canvas.addEventListener('keydown', (ev) => {
@@ -2992,6 +3122,19 @@
     get asleep() {
       return asleep;
     },
+    get resting() {
+      return resting;
+    },
+    /** Up in the middle of a nap, with nobody there. */
+    get stirring() {
+      return stirUntil >= 0;
+    },
+    get dozing() {
+      return dozing();
+    },
+    STIR,
+    WAKE_HEARD,
+    DOZE_TICK,
     seed(n) {
       rng = mulberry32(n >>> 0);
     },

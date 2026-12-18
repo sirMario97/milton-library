@@ -33,6 +33,7 @@
     function restart(config, seed) {
       posted.length = 0;
       D.seed(seed || 11);
+      D.message({ type: 'rest', on: false });
       D.message({ type: 'pointerOff' });
       leave();
       D.message({ type: 'config', config: Object.assign({ eyeStyle: 'ascii', sleepAfter: 300, sleepFor: 300, tracking: false }, config) });
@@ -191,9 +192,17 @@
       run(1700); // nobody there for 28 minutes
       const alone = log.slice();
       const selfWakes = posted.filter((m) => m.type === 'woke' && m.self).length;
+      // from the moment he dozes off the host hears of one nap, and of nothing to make heard
+      const sinceDozing = posted.slice(posted.findIndex((m) => m.type === 'dozed'));
+      const naps = sinceDozing.filter((m) => m.type === 'dozed').length;
+      const heardAlone = sinceDozing.filter((m) => m.type === 'gesture').length;
+      const closing = posted[posted.findIndex((m) => m.type === 'dozed') - 1];
+      const slowClock = D.dozing;
       D.message({ type: 'hint', u: 0.5, v: 0.5 }); // someone types
       run(1);
-      const woken = posted.filter((m) => m.type === 'woke' && !m.self).length;
+      const wakings = posted.filter((m) => m.type === 'woke' && !m.self);
+      const woken = wakings.length;
+      const frames = !D.dozing;
       run(330); // and goes away again
       const after = log.slice(alone.length);
       // each entry must be the expected state within a few seconds of the expected time
@@ -203,14 +212,158 @@
           const [state, at] = entry.split('@');
           return state === expected[i][0] && Math.abs(Number(at) - expected[i][1]) <= 3;
         });
-      results.sleep = { alone, then: after, selfWakes, woken };
+      // somebody turns up while he is having a look around: he stays up, and the host is told
+      restart({ sleepAfter: 300, sleepFor: 300 }, 4);
+      D.advance(604);
+      const looking = D.stirring && !D.asleep && D.eye.awake > 0.5;
+      posted.length = 0;
+      D.message({ type: 'activity' });
+      D.advance(30);
+      const stayedUp = !D.asleep && !D.stirring && posted.filter((m) => m.type === 'woke' && !m.self).length === 1;
+
+      // A build ends with nobody there. It is not a sign of life: he opens his
+      // eye, looks at it, says what he has to say without a sound, and shuts it again.
+      D.advance(300);
+      const downAgain = D.asleep;
+      posted.length = 0;
+      D.message({ type: 'attend', where: 'panel', grab: true });
+      D.advance(1.5);
+      const p = D.focusPoint();
+      const g = D.gazeAt(p.x, p.y);
+      const looks = !D.asleep && D.stirring && Math.hypot(D.eye.ox - g.x, D.eye.oy - g.y) < 0.2;
+      D.message({ type: 'say', text: 'Exit code 1.', mood: 'amused' });
+      D.advance(1.5);
+      const saying = !D.asleep && D.speech.phase === 'hold';
+      let said = 0;
+      for (; said < 40 && !D.asleep; said += DT) D.step(DT);
+      const quiet = !posted.some((m) => m.type === 'typing' || m.type === 'gesture' || m.type === 'dozed' || (m.type === 'woke' && !m.self));
+      const backToSleep = D.asleep && quiet;
+      // and awake, such things do not keep him from dozing off
+      D.message({ type: 'activity' });
+      D.advance(1);
+      const from = D.time;
+      let dozedAfter = 0;
+      for (let t = 0; t < 400 && !D.asleep; t += DT) {
+        if (Math.floor(t / 20) !== Math.floor((t - DT) / 20)) D.message({ type: 'attend', where: 'panel' });
+        D.step(DT);
+        dozedAfter = D.time - from;
+      }
+
+      results.sleep = { alone, then: after, selfWakes, woken, napped: wakings.map((m) => Math.round(m.napped)), saidInHisSleepFor: +said.toFixed(1) };
       check(
-        'with nobody there: asleep after 5 min, awake 5 min later, and so on',
-        matches(alone, [['asleep', 300], ['awake', 600], ['asleep', 900], ['awake', 1200], ['asleep', 1500]]),
+        'with nobody there: asleep after 5 min; every 5 min he opens his eye for 10 s, and shuts it again',
+        matches(alone, [['asleep', 300], ['awake', 600], ['asleep', 610], ['awake', 910], ['asleep', 920], ['awake', 1220], ['asleep', 1230], ['awake', 1530], ['asleep', 1540]]),
         alone.join(' ')
       );
-      check('waking by himself is reported as such', selfWakes === 2 && woken === 1, selfWakes + ' / ' + woken);
-      check('activity wakes him at once, and five idle minutes later he sleeps again', matches(after, [['awake', 1700], ['asleep', 2000]]), after.join(' '));
+      check('all of it is one nap to the host, and silent once his eye has closed', naps === 1 && heardAlone === 0 && closing && closing.kind === 'sleep' && selfWakes === 4, [naps, heardAlone, closing && closing.kind, selfWakes].join(' / '));
+      check('asleep, he looks at the clock four times a second and not at every frame', slowClock && frames && D.DOZE_TICK === 250);
+      check('activity wakes him at once and is reported with the length of the whole nap; five idle minutes later he sleeps again', matches(after, [['awake', 1700], ['asleep', 2000]]) && woken === 1 && near(wakings[0].napped, 1400, 3), after.join(' ') + ' / ' + wakings.map((m) => Math.round(m.napped)));
+      check('somebody turning up while he has a look around keeps him up', looking && stayedUp, looking + ' ' + stayedUp);
+      check('a build ending in his sleep: he looks, says his piece without a sound, and sleeps on', downAgain && looks && saying && backToSleep && said > 3, [downAgain, looks, saying, backToSleep, said.toFixed(1)].join(' '));
+      check('things that happen by themselves do not keep him awake: five minutes after the last sign of life he dozes off', D.asleep && near(dozedAfter, 300, 3), dozedAfter.toFixed(0));
+    }
+
+    /* ------------------------------------------- a window nobody is at */
+    {
+      // The host says when the window goes to the background and when it
+      // comes back. In between he rests: his eye shut, and not a sound.
+      const gestures = () => posted.filter((m) => m.type === 'gesture').map((m) => m.kind).join(',');
+      const of = (type) => posted.filter((m) => m.type === type);
+      restart({ sleepAfter: 300, sleepFor: 300, tracking: true }, 21);
+      D.advance(3);
+      posted.length = 0;
+      D.message({ type: 'rest', on: true });
+      D.advance(3);
+      const shut = D.asleep && D.resting && D.eye.awake < 0.05 && D.dozing;
+      const silently = gestures() === '' && of('dozed').length === 1;
+
+      // nothing that moves wakes him, and he does not stir by himself
+      moveMouse(w / 2, h / 2);
+      D.message({ type: 'pointer', x: 500, y: 400 });
+      D.message({ type: 'pointer', x: 900, y: 650 });
+      D.message({ type: 'hint', u: 0.5, v: 0.5 });
+      D.message({ type: 'activity' });
+      D.advance(2);
+      const deaf = D.asleep;
+      leave();
+      let stirred = false;
+      for (let t = 0; t < 1300; t += DT) {
+        D.step(DT);
+        if (!D.asleep) stirred = true;
+      }
+      const still = !stirred && of('woke').length === 0 && gestures() === '';
+
+      // the window is back
+      D.message({ type: 'rest', on: false });
+      D.advance(1);
+      const back = !D.asleep && !D.resting && D.eye.awake > 0.9;
+      const woke = of('woke');
+      const told = woke.length === 1 && !woke[0].self && near(woke[0].napped, 1304, 4);
+      const heardBack = gestures();
+
+      // away for a moment only: shut and open again, and nothing to hear
+      D.advance(5);
+      D.blink.next = 1e9;
+      posted.length = 0;
+      D.message({ type: 'rest', on: true });
+      D.advance(20);
+      const shutAgain = D.asleep;
+      D.message({ type: 'rest', on: false });
+      D.advance(1);
+      const moment = shutAgain && !D.asleep && gestures() === '' && of('woke').length === 1;
+
+      // in mid-sentence: the rest of it is there at once, its sound stops, and it has its time before his eye shuts
+      D.advance(5);
+      D.blink.next = 1e9;
+      D.say('Short enough.');
+      for (let t = 0; t < 3 && D.speech.phase !== 'typing'; t += DT) D.step(DT);
+      D.advance(0.3);
+      const midway = D.speech.phase === 'typing' && D.speech.typed < 8;
+      posted.length = 0;
+      D.message({ type: 'rest', on: true });
+      D.step(DT);
+      const whole = D.speech.phase === 'hold' && of('typing').length === 1 && of('typing')[0].stop === true && !D.asleep;
+      let read = 0;
+      for (; read < 30 && !D.asleep; read += DT) D.step(DT);
+      const thenShut = D.asleep && read > 2.5;
+
+      // what he is given to say meanwhile is not written a letter at a time, nor heard
+      posted.length = 0;
+      D.say('Nobody is reading this.', { mood: 'skeptical' });
+      for (let t = 0; t < 3 && D.speech.phase === 'wait'; t += DT) D.step(DT);
+      D.step(DT);
+      const unwritten = D.speech.phase === 'hold' && of('typing').length === 0 && of('gesture').length === 0;
+      D.advance(20);
+      const restsAgain = D.asleep;
+
+      // a question is not taken down: it waits on the glass, and he rests once it is gone
+      D.message({ type: 'menu', id: 'q1', say: 'Is it correct?', question: 'Is it correct?', options: ['Yes', 'No'] });
+      for (let t = 0; t < 20 && !D.menu.open; t += DT) D.step(DT);
+      D.advance(30);
+      const waits = D.menu.open && !D.asleep && !D.dozing;
+      D.message({ type: 'menu', close: true });
+      D.advance(3);
+      const gone = !D.menu.open && D.asleep;
+
+      // starting up in such a window: the start-up runs, and then he waits with his eye shut like any other
+      posted.length = 0;
+      D.startBoot({ quick: true, greeting: 'Hello.' });
+      D.advance(1.5);
+      const started = D.boot.phase === 'done' && D.resting;
+      D.advance(12);
+      const startsShut = D.asleep && of('gesture').length === 0 && !of('typing').some((m) => m.at);
+      D.message({ type: 'rest', on: false });
+      D.advance(1);
+
+      results.rest = { shut, silently, deaf, still, back, napped: woke.map((m) => Math.round(m.napped)), heardBack, readFor: +read.toFixed(1) };
+      check('window in the background: his eye shuts without a sound, the host is told, and his clock slows down', shut && silently, shut + ' ' + silently);
+      check('there nothing wakes him (the pointer, the caret, activity), and he does not stir by himself', deaf && still, deaf + ' ' + still);
+      check('window back: awake at once; after a long rest his eye opening is heard, and reported with how long it was', back && told && heardBack === 'wake', [back, told, heardBack].join(' '));
+      check('gone for a moment only: shut, and open again without a sound', moment);
+      check('in mid-sentence: the rest of it appears at once, its sound stops, and it has its time before his eye shuts', midway && whole && thenShut, [midway, whole, thenShut, read.toFixed(1)].join(' '));
+      check('what he says meanwhile is neither written letter by letter nor heard; then he rests again', unwritten && restsAgain, unwritten + ' ' + restsAgain);
+      check('a question waits on the glass; he rests once it is gone', waits && gone, waits + ' ' + gone);
+      check('started in a window nobody is at, he starts up in silence and then shuts his eye', started && startsShut, started + ' ' + startsShut);
     }
 
     /* -------------------------------------------------------------- power */
@@ -328,12 +481,18 @@
         .map((m) => (m.type === 'gesture' ? m.kind : m.type))
         .join(',');
 
-      // asleep he makes no sound; dozing off and waking are gestures
+      // asleep he makes no sound; dozing off and waking are gestures, unless he had hardly dozed off
       D.blink.next = 1e9;
       posted.length = 0;
       D.message({ type: 'sleep' });
       D.advance(40);
       const asleep = gestures();
+      D.message({ type: 'activity' });
+      D.advance(0.5);
+      const shortNap = gestures();
+      D.blink.next = 1e9;
+      D.message({ type: 'sleep' });
+      D.advance(90);
       D.message({ type: 'activity' });
       D.advance(0.5);
       const awake = gestures();
@@ -355,7 +514,7 @@
       check('a sentence that runs its course needs no stopping; one cut short stops its sound', endedQuietly && cut && again && offCut, [endedQuietly, cut, again, offCut].join(' '));
       check('the start-up text blips at that same pace, with a pause at each line end', bootAt.length === expected && Math.min.apply(null, bootSteps) >= 60, results.heard.boot + ' (expected ' + expected + ')');
       check('then the eye opens, which is a gesture, and only then is he ready', order === 'typing,wake,booted', order);
-      check('asleep he is silent: dozing off and waking are the only gestures', asleep === 'sleep' && awake === 'sleep,wake', asleep + ' / ' + awake);
+      check('asleep he is silent: dozing off and waking are the only gestures, and a nap of under a minute ends without one', asleep === 'sleep' && shortNap === 'sleep' && awake === 'sleep,sleep,wake', [asleep, shortNap, awake].join(' / '));
     }
 
     /* ------------------------------------------------ what he says, whole */

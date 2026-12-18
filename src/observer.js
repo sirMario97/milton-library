@@ -50,6 +50,10 @@ class Observer {
 
     this.lastActivity = Date.now();
     this.activeSince = Date.now();
+    this.lastPing = 0;
+    this.focused = true;
+    /** VS Code's own word, when last heard, on whether the window is in use (version 1.89 and later; undefined before) */
+    this.active = undefined;
     this.blurredAt = 0;
     this.totalErrors = 0;
     this.lastErrorGlance = 0;
@@ -72,7 +76,7 @@ class Observer {
     d.push(vscode.languages.onDidChangeDiagnostics(() => this.onDiagnostics()));
     d.push(vscode.window.onDidChangeTextEditorSelection((e) => this.onSelection(e)));
     d.push(vscode.window.onDidChangeActiveTextEditor((editor) => this.onEditor(editor)));
-    d.push(vscode.window.onDidChangeWindowState((state) => this.onWindowState(state)));
+    // (the window gaining and losing the focus comes by way of the controller, which has to act on it first)
     d.push(
       vscode.debug.onDidStartDebugSession(() => {
         this.attend('top', { grab: true }); // the debug toolbar appears up there
@@ -140,12 +144,20 @@ class Observer {
     this.timers.add(timer);
   }
 
-  /** Note that the user did something just now. */
-  activity() {
+  /**
+   * Note that the user did something just now, and let the eye know: it is
+   * what keeps him awake, and what wakes him. (No more than once a second.)
+   * @param {boolean} [shown] the eye is being told anyway, as something to look at
+   */
+  activity(shown) {
     const now = Date.now();
     // a long silence ends the "session" used for the long-session remark
     if (now - this.lastActivity > 15 * 60000) this.activeSince = now;
     this.lastActivity = now;
+    if (!shown && now - this.lastPing >= 1000 && this.watching()) {
+      this.lastPing = now;
+      this.send({ type: 'activity' });
+    }
   }
 
   /**
@@ -156,7 +168,7 @@ class Observer {
    * @param {{u?: number, v?: number, grab?: boolean}} [opts]
    */
   attend(where, opts) {
-    this.activity();
+    this.activity(true);
     if (!this.watching()) return;
     this.send(Object.assign({ type: 'attend', where }, opts));
   }
@@ -200,7 +212,6 @@ class Observer {
   onEdit(e) {
     if (!e.contentChanges.length || !EDITABLE_SCHEMES.has(e.document.uri.scheme)) return;
     this.activity();
-    if (this.watching()) this.send({ type: 'activity' });
     if (e.reason === vscode.TextDocumentChangeReason.Undo || e.reason === vscode.TextDocumentChangeReason.Redo) return;
 
     for (const change of e.contentChanges) {
@@ -278,8 +289,9 @@ class Observer {
    */
   onScroll(e) {
     const editor = e.textEditor;
-    if (!this.settings().followEditor || !this.watching()) return;
     if (!editor || !EDITABLE_SCHEMES.has(editor.document.uri.scheme)) return;
+    this.activity();
+    if (!this.settings().followEditor || !this.watching()) return;
     const typing = Date.now() - this.lastCaretAt < 1000 && editor === vscode.window.activeTextEditor;
     if (typing && editor.selection && editor.selection.active) {
       this.hint(editor, editor.selection.active);
@@ -289,23 +301,40 @@ class Observer {
     this.place(editor, Math.max(0, (rows - 1) / 2), 40, rows);
   }
 
-  /** The window lost or regained the focus. Coming back after a while away gets a remark. */
-  onWindowState(state) {
-    if (!state.focused) {
-      this.blurredAt = Date.now();
+  /**
+   * The window lost or regained the focus; or, with the focus, VS Code
+   * changed its mind about whether it is in use. Coming back after a while
+   * away gets a remark.
+   * @param {boolean} focused
+   * @param {boolean} [active] keys are being pressed or the mouse clicked somewhere in the window
+   */
+  onWindowState(focused, active) {
+    const was = { focused: this.focused, active: this.active };
+    this.focused = focused;
+    this.active = typeof active === 'boolean' ? active : undefined;
+    if (!focused) {
+      if (was.focused) this.blurredAt = Date.now();
       return;
     }
-    const away = this.blurredAt ? (Date.now() - this.blurredAt) / 60000 : 0;
-    this.blurredAt = 0;
-    if (away >= AWAY_MINUTES) {
-      this.activeSince = Date.now();
-      this.brain.trigger('welcomeBack', { min: Math.round(away) });
+    if (!was.focused) {
+      const away = this.blurredAt ? (Date.now() - this.blurredAt) / 60000 : 0;
+      this.blurredAt = 0;
+      if (away >= AWAY_MINUTES) {
+        this.activeSince = Date.now();
+        this.brain.trigger('welcomeBack', { min: Math.round(away) });
+      }
+      this.activity();
+    } else if (active === true && was.active === false) {
+      this.activity(); // the first key or click after a while without any
     }
-    this.activity();
   }
 
   /** Every half minute, while the user is at work: the small hours, a long session, or a thought nobody asked for. */
   tick() {
+    // Typing in the terminal, clicking about in the Explorer: none of it is
+    // an event an extension gets, but VS Code knows the window is in use.
+    const state = vscode.window.state;
+    if (this.focused && state && state.active === true) this.activity();
     const now = Date.now();
     const active = now - this.lastActivity < 120000;
     if (!active || !this.watching()) return;
@@ -332,6 +361,7 @@ class Observer {
 
   /** The mouse rests on a word in an editor: tell the eye where. */
   onHover(document, position) {
+    this.activity();
     if (!this.settings().followEditor || !this.watching()) return;
     const editor = vscode.window.visibleTextEditors.find((item) => item.document === document);
     if (editor) this.hint(editor, position);

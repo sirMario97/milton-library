@@ -2,13 +2,27 @@
 
 ## Unreleased
 
+### Added
+
+- **He rests when nobody is at the window.** With the VS Code window in the background or minimised he makes no sound and no remark; after 5 seconds his eye shuts, and after 20 the process that reads the mouse pointer is stopped. He is back as soon as the window is. New setting `milton.restInBackground`, on by default.
+
 ### Changed
+
+- **Asleep, he costs next to nothing.** The process that reads the mouse pointer is stopped while he sleeps as well, and his page looks at the clock 4 times a second and no longer at every frame. Once it has stopped, the mouse moving outside his panel does not wake him; anything you do in VS Code does.
+- **Waking by himself is now a look around.** Every `milton.sleepForMinutes` he opens his eye for 10 seconds, in silence, and shuts it again. He used to stay up for five minutes out of every ten with nobody there, blinking and beeping.
+- **What happens by itself is not somebody being there.** A build ending or a command running in the terminal no longer wakes him or keeps him awake. Asleep, he opens his eye to look, says what he has to say without a sound, and shuts it again.
+- A nap of less than a minute ends without the beep of his eye opening.
+- Keys and clicks anywhere in the window count as activity (VS Code 1.89 and later): he no longer dozes off while you work in the terminal.
 
 - **What he says can be read whole.** A sentence that did not fit under his eye used to be shown in pieces of one to three lines, up to a dozen of them in a small panel. Now his eye leaves the screen to the sentence and comes back when it has been read. In the smallest panels, where a long one does not fit even so, it scrolls, and each line stays up for at least 4 seconds. Short remarks are still written under his eye.
 - **He finishes his sentences.** A click or another remark used to cut off the one he was writing. Now a click makes the rest of it appear at once, and another remark waits for its turn.
 - **The question stays in sight** above its answers in more sizes of panel, and where there is no room for both, a click outside the answers has him ask it again.
 - **The sounds are half as loud** by default: `milton.soundVolume` is now 9 (it was 18). If you had set it yourself, it stays as you left it.
 - Linux is no longer untested: he has been tried there and works.
+
+### Fixed
+
+- With `milton.followEditor` off, moving the text cursor or scrolling did not keep him awake.
 
 ## 0.2.0
 

@@ -41,7 +41,7 @@ require(path.join(root, 'media', 'font.js'));
 const Font = globalThis.MiltonFont;
 const { LINES, format } = require(path.join(root, 'src', 'lines.js'));
 const { Brain, EVENTS, CHATTINESS } = require(path.join(root, 'src', 'brain.js'));
-const { MiltonController } = require(path.join(root, 'src', 'controller.js'));
+const { MiltonController, GRACE } = require(path.join(root, 'src', 'controller.js'));
 const { PointerTracker, helperCommand, windowsScript, macScript, linuxScript } = require(path.join(root, 'src', 'pointer.js'));
 const { QUOTES } = require(path.join(root, 'src', 'quotes.js'));
 const { HIDDEN, SEALED, GIFT, fragments } = require(path.join(root, 'src', 'hidden.js'));
@@ -913,6 +913,244 @@ test('controller: whole-screen tracking is on from the start, and the button sto
   assert.deepStrictEqual(calls, ['spawn', 'kill', 'spawn', 'kill']);
   controller.dispose();
   vscode.__settings.globalMouseTracking = false;
+});
+
+/** Put the window in the background or bring it back, as VS Code would say it. */
+function windowState(focused, active) {
+  vscode.window.state = active === undefined ? { focused } : { focused, active };
+  vscode.window.onDidChangeWindowState.fire(vscode.window.state);
+}
+
+test('controller: in a window that is in the background he rests: no sound, no remark, nobody reading the pointer', async () => {
+  const config = vscode.workspace.getConfiguration('milton');
+  await config.update('sound', true);
+  delete vscode.__settings.globalMouseTracking;
+  const grace = Object.assign({}, GRACE);
+  Object.assign(GRACE, { rest: 40, pointer: 400 }); // (far enough apart for a timer that is late on a busy machine)
+  const controller = new MiltonController(makeContext());
+  controller.focusOverride = undefined; // in this test the window itself says where it is
+  const brain = controller.brain;
+  brain.random = () => 0;
+  const free = () => {
+    brain.lastUnprompted = -Infinity;
+    brain.last = {};
+  };
+  const calls = stubHelper(controller);
+  const heard = [];
+  controller.sounds.play = (name) => {
+    heard.push(name);
+    return Promise.resolve(0);
+  };
+  controller.sounds.type = (at) => {
+    heard.push('type' + at.length);
+    return Promise.resolve(0);
+  };
+  controller.sounds.stopTyping = () => heard.push('hush');
+  const view = makeWebviewHost();
+  controller.resolveWebviewView(view);
+  view.fromPage({ type: 'ready' });
+  assert.deepStrictEqual(calls, ['spawn']);
+  const types = (host) => host.posted.map((m) => m.type + (m.type === 'rest' ? ':' + m.on : ''));
+
+  // The window goes to the background. At once: what he was writing falls
+  // silent, nothing more is heard or said, and the pointer is not passed on.
+  heard.length = 0;
+  view.posted.length = 0;
+  windowState(false);
+  assert.deepStrictEqual(heard, ['hush']);
+  view.fromPage({ type: 'gesture', kind: 'blink' });
+  view.fromPage({ type: 'typing', at: [90, 157] });
+  view.fromPage({ type: 'menuShown', id: 'x' });
+  controller.pointer.onSample(10, 20);
+  free();
+  controller.lastSaid = null;
+  vscode.tasks.onDidEndTaskProcess.fire({ exitCode: 3 });
+  vscode.window.onDidChangeTextEditorSelection.fire({ textEditor: { document: { uri: { scheme: 'file' } }, visibleRanges: [] }, selections: [{ active: { line: 1, character: 1 } }] });
+  assert.deepStrictEqual(heard, ['hush']);
+  assert.strictEqual(controller.lastSaid, null, 'he said something to a window nobody is at');
+  assert.strictEqual(brain.last.taskFailed, undefined, 'and the remark has not been used up');
+  assert.deepStrictEqual(types(view), [], 'his eye stays open for a moment: the user may be back at once');
+  assert.strictEqual(controller.watching(), false);
+  // a few seconds later his eye is told to shut; the helper outlives that by a little
+  await sleep(60);
+  assert.deepStrictEqual(types(view), ['rest:true']);
+  assert.deepStrictEqual(calls, ['spawn']);
+  view.fromPage({ type: 'dozed' });
+  await sleep(450);
+  assert.deepStrictEqual(calls, ['spawn', 'kill'], 'nobody to follow the pointer for');
+  assert.strictEqual(view.posted.filter((m) => m.type === 'config').pop().config.tracking, false);
+
+  // a page that loads meanwhile starts in silence, and is told to rest like the others
+  heard.length = 0;
+  const panel = controller.openPanel();
+  panel.fromPage({ type: 'ready' });
+  assert.deepStrictEqual(types(panel), ['config', 'boot', 'rest:true']);
+  panel.onDidDispose.fire();
+  assert.deepStrictEqual(heard, []);
+
+  // The window is back: his eye opens, and the page says so; only then is the pointer read again.
+  view.posted.length = 0;
+  free();
+  windowState(true);
+  assert.deepStrictEqual(types(view).filter((t) => /^rest/.test(t)), ['rest:false']);
+  assert.deepStrictEqual(calls, ['spawn', 'kill']);
+  view.fromPage({ type: 'gesture', kind: 'wake' });
+  view.fromPage({ type: 'woke', napped: 200, self: false });
+  assert.deepStrictEqual(calls, ['spawn', 'kill', 'spawn']);
+  assert.deepStrictEqual(heard, ['move'], 'his eye opening is heard again');
+  assert.strictEqual(controller.lastSaid.event, 'woke');
+  assert.strictEqual(controller.watching(), true);
+
+  // away for a moment and back: his eye never shut
+  view.posted.length = 0;
+  windowState(false);
+  windowState(true);
+  await sleep(60);
+  assert.ok(!types(view).some((t) => /^rest/.test(t)), types(view).join(' '));
+  assert.deepStrictEqual(calls, ['spawn', 'kill', 'spawn']);
+
+  // A click on him is somebody being there, whatever the window says: he wakes and answers.
+  windowState(false);
+  await sleep(60);
+  view.posted.length = 0;
+  free();
+  view.fromPage({ type: 'poke', target: 'case' });
+  assert.deepStrictEqual(types(view).filter((t) => t !== 'config'), ['rest:false', 'say']);
+  assert.strictEqual(controller.away, false);
+  windowState(true);
+
+  // with the setting off he carries on as if the window were in front
+  await config.update('restInBackground', false);
+  view.posted.length = 0;
+  heard.length = 0;
+  windowState(false);
+  await sleep(60);
+  view.fromPage({ type: 'gesture', kind: 'blink' });
+  assert.ok(!types(view).some((t) => /^rest/.test(t)));
+  assert.deepStrictEqual(heard, ['move']);
+  // ... and turning it back on with the window still there sends him to rest
+  await config.update('restInBackground', undefined);
+  await sleep(60);
+  assert.deepStrictEqual(types(view).filter((t) => /^rest/.test(t)), ['rest:true']);
+
+  windowState(true);
+  controller.dispose();
+  Object.assign(GRACE, grace);
+  await config.update('sound', false);
+  vscode.__settings.globalMouseTracking = false;
+});
+
+test('controller: when he dozes off the helper is let go; somebody turning up brings it back, a look around does not', async () => {
+  delete vscode.__settings.globalMouseTracking;
+  const grace = Object.assign({}, GRACE);
+  GRACE.pointer = 50;
+  const controller = new MiltonController(makeContext());
+  controller.brain.random = () => 0;
+  const calls = stubHelper(controller);
+  const view = makeWebviewHost();
+  controller.resolveWebviewView(view);
+  view.fromPage({ type: 'ready' });
+  assert.deepStrictEqual(calls, ['spawn']);
+
+  // a nap that ends at once leaves the helper alone
+  view.fromPage({ type: 'dozed' });
+  view.fromPage({ type: 'woke', napped: 3, self: false });
+  await sleep(90);
+  assert.deepStrictEqual(calls, ['spawn']);
+  // one that lasts stops it
+  view.fromPage({ type: 'dozed' });
+  assert.deepStrictEqual(calls, ['spawn'], 'not at once');
+  await sleep(90);
+  assert.deepStrictEqual(calls, ['spawn', 'kill']);
+  // he opens his eye by himself: nobody is there, so nothing to follow and nothing to say
+  view.posted.length = 0;
+  view.fromPage({ type: 'woke', napped: 300, self: true });
+  assert.deepStrictEqual(calls, ['spawn', 'kill']);
+  assert.deepStrictEqual(view.posted, []);
+  // somebody turns up
+  view.fromPage({ type: 'woke', napped: 400, self: false });
+  assert.deepStrictEqual(calls, ['spawn', 'kill', 'spawn']);
+  assert.strictEqual(controller.lastSaid.event, 'woke');
+
+  // with two of him on screen, the helper stays for as long as one is awake
+  const panel = controller.openPanel();
+  panel.fromPage({ type: 'ready' });
+  view.fromPage({ type: 'dozed' });
+  await sleep(90);
+  assert.deepStrictEqual(calls, ['spawn', 'kill', 'spawn']);
+  panel.fromPage({ type: 'dozed' });
+  await sleep(90);
+  assert.deepStrictEqual(calls, ['spawn', 'kill', 'spawn', 'kill']);
+  // a page loaded afresh starts awake
+  view.fromPage({ type: 'ready' });
+  assert.deepStrictEqual(calls, ['spawn', 'kill', 'spawn', 'kill', 'spawn']);
+
+  controller.dispose();
+  Object.assign(GRACE, grace);
+  vscode.__settings.globalMouseTracking = false;
+});
+
+test('observer: what the user does reaches the eye as a sign of life, once a second at most', async () => {
+  // (muted in the settings: a setting that changes below would bring his voice back, and with it a thought now and then)
+  const config = vscode.workspace.getConfiguration('milton');
+  await config.update('chattiness', 'mute');
+  const controller = new MiltonController(makeContext());
+  const observer = controller.observer;
+  const view = makeWebviewHost();
+  controller.resolveWebviewView(view);
+  view.fromPage({ type: 'ready' });
+  const uri = { scheme: 'file', toString: () => 'file:///d.js' };
+  const document = { uri, lineAt: () => ({ text: 'let x = 1;' }) };
+  const range = (l0, c0, l1, c1) => ({ start: { line: l0, character: c0 }, end: { line: l1, character: c1 } });
+  const edit = () => vscode.workspace.onDidChangeTextDocument.fire({ document, contentChanges: [{ text: 'x', range: range(0, 4, 0, 4), rangeLength: 0 }] });
+  /** What reaches the page when this happens, a second after the last sign of life. */
+  const pings = (fire) => {
+    observer.lastPing = 0;
+    view.posted.length = 0;
+    fire();
+    return view.posted.map((m) => m.type);
+  };
+
+  assert.deepStrictEqual(pings(() => (edit(), edit(), edit())), ['activity'], 'three keys in a row are one sign of life');
+  // moving the caret counts even when his eye is not to follow it, and so do scrolling and pointing at a word
+  await config.update('followEditor', false);
+  const editor = { document, viewColumn: 1, visibleRanges: [range(0, 0, 40, 0)] };
+  assert.deepStrictEqual(pings(() => vscode.window.onDidChangeTextEditorSelection.fire({ textEditor: editor, selections: [{ active: { line: 3, character: 2 } }] })), ['activity']);
+  assert.deepStrictEqual(pings(() => vscode.window.onDidChangeTextEditorVisibleRanges.fire({ textEditor: editor })), ['activity']);
+  assert.deepStrictEqual(pings(() => vscode.__hover.provideHover(document, { line: 1, character: 1 })), ['activity']);
+  await config.update('followEditor', undefined);
+  // something for him to look at says it by itself
+  assert.deepStrictEqual(pings(() => vscode.tasks.onDidStartTask.fire({})), ['attend']);
+
+  // VS Code's own word that the window is in use (1.89 and later): the first key or click after a while without any...
+  assert.deepStrictEqual(pings(() => windowState(true, false)), [], 'going quiet is not a sign of life');
+  assert.deepStrictEqual(pings(() => windowState(true, true)), ['activity']);
+  assert.deepStrictEqual(pings(() => windowState(true, true)), [], 'nothing new');
+  // ... and, every half minute, that it still is (somebody typing in the terminal, say)
+  assert.deepStrictEqual(pings(() => observer.tick()), ['activity']);
+  windowState(true, false);
+  assert.deepStrictEqual(pings(() => observer.tick()), []);
+  // an older VS Code says nothing of the kind
+  windowState(true);
+  assert.deepStrictEqual(pings(() => observer.tick()), []);
+
+  // coming back after ten minutes away gets its remark; a change of mind about activity does not count as coming back
+  await config.update('chattiness', undefined);
+  controller.brain.random = () => 0;
+  controller.focusOverride = undefined;
+  windowState(false);
+  observer.blurredAt -= 11 * 60000;
+  windowState(false, false);
+  controller.lastSaid = null;
+  windowState(true, true);
+  assert.strictEqual(controller.lastSaid && controller.lastSaid.event, 'welcomeBack');
+  assert.ok(/11/.test(controller.lastSaid.text) || !/\d/.test(controller.lastSaid.text), controller.lastSaid.text);
+
+  // nobody watching: nothing is sent
+  view.visible = false;
+  assert.deepStrictEqual(pings(edit), []);
+  windowState(true);
+  controller.dispose();
 });
 
 test('controller: the light switches him off and on, with a sound each way, and off is remembered', async () => {

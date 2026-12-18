@@ -3,6 +3,7 @@
 What he looks at, what he sounds like and how often he speaks, with the numbers behind each. The settings named here are listed in the [README](../README.md#settings).
 
 - [How he divides his attention](#how-he-divides-his-attention)
+- [When he rests](#when-he-rests)
 - [Ranks and the certification](#ranks-and-the-certification)
 - [Sounds](#sounds)
 - [How he writes](#how-he-writes)
@@ -51,6 +52,42 @@ The helper reports the position in the system's units, which are not the panel's
 
 The first time the helper starts, Milton shows a notification that explains it, with a button to stop it.
 
+The helper runs only while there is somebody for him to follow the mouse for: a Milton in sight and awake, in a window that is not in the background (see the next section).
+
+## When he rests
+
+Milton is for whoever is at the window. When nobody is, he rests: his eye shut, a few z's drifting off it, the light on his case pulsing slowly.
+
+| | What sends him to rest | Meanwhile | What brings him back |
+|---|---|---|---|
+| **The window is in the background** | the VS Code window loses the focus: another program in front of it, or the window minimised | nothing at all | the window getting the focus back, or a click on him |
+| **Nothing is happening** | `milton.sleepAfterMinutes` (5) without a sign of life | every `milton.sleepForMinutes` (5) he opens his eye for 10 seconds, in silence, and shuts it again | any sign of life |
+
+**With the window in the background** it goes in three steps, so that a glance at another program costs nothing:
+
+| When | What happens |
+|---|---|
+| at once | His sounds stop, the one of his writing included. He makes no remark, and none is used up: what he would have said is simply not said. He is no longer told where the mouse or the text cursor is. |
+| after 5 seconds | His eye shuts, without its beep. A sentence he was writing appears whole at once and has its usual time on the screen first; a question of the certification stays up, and he rests when it is gone. |
+| after 20 seconds | The helper process that reads the mouse is stopped. On Windows the two programs that play his sounds close by themselves after two minutes without one. |
+
+When the window is back his eye opens at once, with its beep only if the rest lasted more than a minute. `milton.restInBackground` turns all of this off: he then carries on in the background as he does in front.
+
+**A sign of life** is any of these:
+
+- the mouse moving: over his panel always, and anywhere on screen while the helper is running;
+- the text cursor moving, an edit, a scroll or the mouse resting on a word in an editor;
+- a click or a key on him;
+- from VS Code 1.89 on, a key or a click anywhere in the window (typing in the terminal, say): VS Code itself says whether the window is in use, and Milton asks every half minute.
+
+What happens by itself is not one: a task or a debug session starting or ending, a terminal opening or a command running in it, a file being created, deleted or renamed. Awake, he looks at it, and it does not keep him from dozing off. Asleep, he opens his eye, looks, says what he has to say about it without a sound (the sentence appears whole), and shuts his eye again.
+
+**Asleep**, for either reason:
+
+- He makes no sound. Waking is heard only after a nap of a minute or more.
+- The helper that reads the mouse is stopped, 20 seconds after his eye shuts. From then on the mouse moving outside his panel does not wake him; anything VS Code notices does.
+- His page looks at the clock 4 times a second and not at every frame. Measured in a real window: 4 steps a second asleep, 42 awake.
+
 ## Ranks and the certification
 
 In the game the terminal offers an administrator account "pending certification", the test ends in a refusal, and much later Milton grants the status with a piece of sophistry. Here it is the same in small, with questions of this project's own.
@@ -89,13 +126,13 @@ Milton has seven sounds:
 |---|---|
 | Switch-on | whenever his screen comes on: when his panel appears (at the start of a session, and each time it is shown again after being hidden or collapsed), on a reboot and when he is switched on |
 | Switch-off | whenever his screen goes off: when he is switched off, and when his panel is collapsed, hidden or closed |
-| Eye movement | when he blinks, when his look changes, when his eye opens, and when he dozes off and wakes |
+| Eye movement | when he blinks, when his look changes, when his eye opens, when he dozes off, and when he wakes from a nap of a minute or more |
 | Letter | a blip for every letter he writes; spaces are silent |
 | Prompt | two notes when he has asked something and the answers go up |
 | Pick | a click when an answer is picked |
 | Answer key | a tap for each key as that answer is typed in, and one more for the key that sends it |
 
-He has two voices. One is for the switch-on, the switch-off, the letters and the keys of an answer, and it says one thing at a time: a switch cuts off whatever he was writing. The other is his eye's, which is heard while he writes too; the prompt and the pick use it as well. Two gestures in a row (a blink and a frown at once) sound as one, and his eye keeps quiet while a switch sound is playing. Asleep he makes no sound. With several Miltons in sight only one is heard, though each is heard coming on and going off.
+He has two voices. One is for the switch-on, the switch-off, the letters and the keys of an answer, and it says one thing at a time: a switch cuts off whatever he was writing. The other is his eye's, which is heard while he writes too; the prompt and the pick use it as well. Two gestures in a row (a blink and a frown at once) sound as one, and his eye keeps quiet while a switch sound is playing. Asleep he makes no sound, and neither does he in a window that is in the background ([When he rests](#when-he-rests)). With several Miltons in sight only one is heard, though each is heard coming on and going off.
 
 **Where they come from.** There are two sets of the same seven sounds, and `milton.gameSounds` chooses between them:
 

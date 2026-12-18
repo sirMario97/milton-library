@@ -337,6 +337,11 @@
           "scope": "machine",
           "markdownDescription": "%config.globalMouseTracking%"
         },
+        "milton.restInBackground": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.restInBackground%"
+        },
         "milton.sleepAfterMinutes": {
           "type": "number",
           "default": 5,

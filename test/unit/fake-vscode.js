@@ -48,6 +48,8 @@ function makeVscode() {
     StatusBarAlignment: { Left: 1, Right: 2 },
     TextDocumentChangeReason: { Undo: 1, Redo: 2 },
     window: {
+      // a test that moves the window to the background puts another one here, and fires onDidChangeWindowState with it
+      state: { focused: true },
       visibleTextEditors: [],
       createOutputChannel: () => {
         const lines = [];

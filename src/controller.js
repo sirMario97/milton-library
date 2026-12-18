@@ -29,7 +29,14 @@ const { t, uiLanguage } = require('./i18n');
 
 const VIEW_ID = 'milton.terminal';
 const DAY_CHECK_MS = 20 * 60 * 1000; // how often to look whether the date has changed
-const POINTER_GRACE_MS = 20000; // keep the helper alive this long after the last Milton is hidden
+/**
+ * How long things are left as they are, in milliseconds, in case the user is
+ * back in a moment. (The tests shorten them.)
+ *   rest    – from the window going to the background to his eye closing
+ *   pointer – from nobody being there to watch (hidden, asleep, the window
+ *             in the background) to the helper that reads the pointer being stopped
+ */
+const GRACE = { rest: 5000, pointer: 20000 };
 
 /**
  * Owns every Milton on screen (the sidebar view and any editor-area panels)
@@ -39,7 +46,7 @@ class MiltonController {
   /** @param {vscode.ExtensionContext} context */
   constructor(context) {
     this.context = context;
-    /** @type {Set<{webview: vscode.Webview, visible: () => boolean, ready: boolean}>} */
+    /** @type {Set<{webview: vscode.Webview, visible: () => boolean, ready: boolean, lit: boolean, asleep: boolean}>} */
     this.surfaces = new Set();
     this.bootedThisSession = false;
     this.pointerStopTimer = null;
@@ -49,6 +56,18 @@ class MiltonController {
     this.refusedCase = '';
     /** switched off by the user; remembered between sessions */
     this.poweredOff = !!context.globalState.get('milton.poweredOff', false);
+    /** the window is in the background: from that moment no sound, no remark, no pointer */
+    this.away = false;
+    /** ... and, a few seconds later, every Milton is told to shut his eye */
+    this.resting = false;
+    this.restTimer = null;
+    /**
+     * Whether the window has the focus, when it is not the window that says
+     * so. The integration tests run in a window nobody is at, and he would
+     * sleep through them; they also put false here to send it to the background.
+     * @type {boolean | undefined}
+     */
+    this.focusOverride = context.extensionMode === vscode.ExtensionMode.Test ? true : undefined;
     this.trackingAskedFor = false;
     /** the last line sent to the screen, and a few counters; read by the tests */
     this.lastSaid = null;
@@ -83,7 +102,7 @@ class MiltonController {
       say: (line) => this.speak(line),
       rank: () => this.certification.rankName(),
       login: () => this.standing.rank,
-      busy: () => this.certification.active,
+      busy: () => this.certification.active || this.away,
     });
     this.brain.count('sessions');
 
@@ -99,7 +118,8 @@ class MiltonController {
     this.pointer = new PointerTracker(
       (x, y) => {
         this.stats.pointerSamples++;
-        this.broadcast({ type: 'pointer', x, y });
+        // (the helper outlives the focus by a few seconds; what it says meanwhile is not passed on)
+        if (!this.away) this.broadcast({ type: 'pointer', x, y });
       },
       (state, detail) => this.onPointerState(state, detail)
     );
@@ -143,7 +163,8 @@ class MiltonController {
       vscode.commands.registerCommand('milton.resetProfile', () => this.resetProfile()),
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration('milton')) this.applySettings();
-      })
+      }),
+      vscode.window.onDidChangeWindowState((state) => this.onWindowState(state))
     );
   }
 
@@ -151,6 +172,7 @@ class MiltonController {
   dispose() {
     this.disposed = true; // VS Code is closing, or the extension is being stopped: no parting sounds
     if (this.pointerStopTimer) clearTimeout(this.pointerStopTimer);
+    if (this.restTimer) clearTimeout(this.restTimer);
     clearInterval(this.dayTimer);
     this.pointer.dispose();
     this.sounds.dispose();
@@ -177,6 +199,7 @@ class MiltonController {
       showCaption: c.get('showCaption', false),
       followEditor: c.get('followEditor', true),
       globalMouseTracking: c.get('globalMouseTracking', true),
+      restInBackground: c.get('restInBackground', true),
       sleepAfterMinutes: minutes('sleepAfterMinutes', 5),
       sleepForMinutes: minutes('sleepForMinutes', 5),
       sound: c.get('sound', true),
@@ -212,6 +235,7 @@ class MiltonController {
   applySettings() {
     const s = this.settings();
     this.brain.configure({ language: s.language, chattiness: s.chattiness, gameQuotes: s.gameQuotes });
+    this.syncPresence(); // the setting that lets him rest in the background may be the one that changed
     this.syncPointer();
     this.pushConfig();
     if (this.surfaces.size) this.checkCase(s.caseColor);
@@ -226,7 +250,8 @@ class MiltonController {
       this.refusedCase = '';
       return false;
     }
-    if (this.refusedCase === wanted || this.certification.active) return true;
+    // (not while the window is in the background either: he says it when somebody is there to read it)
+    if (this.refusedCase === wanted || this.certification.active || this.away) return true;
     this.refusedCase = wanted;
     const c = this.certification;
     this.speak({ event: 'locked', text: format(c.text().locked, { need: c.rankName(CASE_RANK[wanted]), rank: c.rankName() }), mood: 'stern' });
@@ -246,8 +271,7 @@ class MiltonController {
    * it may be the day a part of the certification opens.
    */
   dayCheck() {
-    const state = vscode.window.state;
-    if (!this.watching() || (state && state.focused === false)) return;
+    if (!this.watching() || !this.focused()) return;
     if (this.standing.visit()) this.offerWhatIsDue();
   }
 
@@ -288,7 +312,7 @@ class MiltonController {
    * @param {'powerOn' | 'powerOff' | 'move' | 'prompt' | 'select'} name
    */
   playSound(name) {
-    const options = this.soundOptions(name);
+    const options = this.away ? null : this.soundOptions(name); // nothing of his is heard from a window nobody is at
     return options ? this.sounds.play(name, options) : Promise.resolve(null);
   }
 
@@ -299,7 +323,7 @@ class MiltonController {
    * @param {'key' | 'reply'} [sound] his own letters, or the keys of an answer being typed in
    */
   typeSound(at, sent, sound = 'key') {
-    const options = this.soundOptions(sound);
+    const options = this.away ? null : this.soundOptions(sound);
     if (!options || !Array.isArray(at)) return Promise.resolve(null);
     // the moments are counted from when the page sent them; the message took a while to get here
     const elapsed = Date.now() - Number(sent);
@@ -322,7 +346,7 @@ class MiltonController {
    * all of them at once would be a din: only the first one in sight is heard.
    */
   heard(surface) {
-    if (this.poweredOff) return false;
+    if (this.poweredOff || this.away) return false;
     for (const other of this.surfaces) {
       if (other.ready && other.visible()) return other === surface;
     }
@@ -353,6 +377,85 @@ class MiltonController {
     if (!surface.lit || (!gone && surface.visible())) return;
     surface.lit = false;
     if (!this.poweredOff && !this.disposed) this.playSound('powerOff');
+  }
+
+  /* ------------------------------------------------------------ presence */
+
+  /*
+   * Milton is for whoever is at the window. With the window in the
+   * background (behind another program, minimised, on a screen nobody is
+   * looking at) he rests: at once he makes no sound, says nothing and is no
+   * longer told where the pointer is; a few seconds later his eye shuts,
+   * and after a few more the helper that reads the pointer is stopped. He
+   * is back the moment the window is. milton.restInBackground turns it off.
+   *
+   * He also dozes off by himself when nothing has happened for a while (the
+   * page decides that, and says so: 'dozed', 'woke'); the helper is stopped
+   * for that too.
+   */
+
+  /**
+   * Does the window have the focus?
+   * @param {{focused?: boolean}} [state] as VS Code reports it
+   */
+  focused(state = vscode.window.state) {
+    if (this.focusOverride !== undefined) return this.focusOverride;
+    return !state || state.focused !== false;
+  }
+
+  /** The window came to the front, went to the background, or VS Code changed its mind about whether it is in use. */
+  onWindowState(state) {
+    const focused = this.focused(state);
+    this.syncPresence(focused);
+    // (after the above, so that a remark on coming back finds him awake)
+    this.observer.onWindowState(focused, state ? state.active : undefined);
+  }
+
+  /**
+   * Act on whether anybody is at the window.
+   * @param {boolean} [focused]
+   */
+  syncPresence(focused = this.focused()) {
+    const away = !focused && this.settings().restInBackground;
+    if (away === this.away) return;
+    this.away = away;
+    this.log.info(away ? 'the window is in the background' : 'the window is back');
+    if (this.restTimer) clearTimeout(this.restTimer);
+    this.restTimer = null;
+    if (away) {
+      this.sounds.stopTyping();
+      this.restTimer = setTimeout(() => {
+        this.restTimer = null;
+        this.setResting(true);
+      }, GRACE.rest);
+      if (this.restTimer.unref) this.restTimer.unref();
+    } else {
+      const rested = this.resting;
+      this.setResting(false);
+      this.warmUp(); // his eye opening is heard, and the program that plays it may have gone
+      if (rested) {
+        // a new day may have begun meanwhile; whatever he says on seeing the user back goes first
+        const timer = setTimeout(() => this.dayCheck(), 9000);
+        if (timer.unref) timer.unref();
+      }
+    }
+    this.syncPointer();
+  }
+
+  /** Tell every Milton to shut his eye until further notice, or that the wait is over. */
+  setResting(on) {
+    if (on === this.resting) return;
+    this.resting = on;
+    this.broadcast({ type: 'rest', on }, true);
+  }
+
+  /**
+   * The user did something to him. That proves somebody is there, whatever
+   * the window says about its focus (the click that brings a window to the
+   * front may get here before the news that it did).
+   */
+  arrive() {
+    if (this.away) this.syncPresence(true);
   }
 
   /* ------------------------------------------------------------ surfaces */
@@ -411,8 +514,9 @@ class MiltonController {
       enableScripts: true,
       localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')],
     };
-    // ready – its page has loaded; lit – his screen is on there (which a page that has gone out of sight no longer is)
-    const surface = { webview, visible, ready: false, lit: false };
+    // ready – its page has loaded; lit – his screen is on there (which a page that has gone out of sight no longer is);
+    // asleep – he dozed off there for want of anything happening, and nobody has been by since
+    const surface = { webview, visible, ready: false, lit: false, asleep: false };
     this.surfaces.add(surface);
     webview.onDidReceiveMessage((message) => this.onMessage(surface, message));
     webview.html = renderHtml(webview, this.context.extensionUri, kind);
@@ -434,9 +538,18 @@ class MiltonController {
     return false;
   }
 
-  /** Is there a Milton on screen with his eye open to what goes on? */
+  /** Is there a Milton on screen, switched on, in a window that somebody is at? */
   watching() {
-    return !this.poweredOff && this.anyVisible();
+    return !this.poweredOff && !this.away && this.anyVisible();
+  }
+
+  /** ... and awake? Only then is the pointer worth reading. */
+  attended() {
+    if (this.poweredOff || this.away) return false;
+    for (const surface of this.surfaces) {
+      if (surface.ready && surface.visible() && !surface.asleep) return true;
+    }
+    return false;
   }
 
   /**
@@ -454,7 +567,7 @@ class MiltonController {
   /* ------------------------------------------------------------- talking */
 
   speak(line) {
-    if (this.poweredOff) return;
+    if (this.poweredOff || this.away) return;
     this.lastSaid = line;
     this.log.info('says (' + line.event + '): ' + line.text);
     if (line.glitch) this.broadcast({ type: 'glitch', seconds: 0.35 });
@@ -471,6 +584,7 @@ class MiltonController {
    * @param {() => void} action
    */
   whenSeen(action) {
+    this.arrive(); // asked for by the user: they are here
     if (this.poweredOff || !this.anyVisible()) {
       this.pendingSpeak = action;
       vscode.commands.executeCommand(VIEW_ID + '.focus');
@@ -572,6 +686,7 @@ class MiltonController {
       greetingMood: greeting ? greeting.mood : '',
     });
     surface.lit = true;
+    surface.asleep = false;
     if (greeting) this.lastSaid = greeting;
   }
 
@@ -581,6 +696,7 @@ class MiltonController {
    * @param {boolean} on
    */
   setPower(on) {
+    this.arrive(); // a switch is thrown by somebody
     if (on === !this.poweredOff) return;
     this.poweredOff = !on;
     this.context.globalState.update('milton.poweredOff', this.poweredOff);
@@ -624,6 +740,8 @@ class MiltonController {
         this.boot(surface, !this.bootedThisSession);
         this.playSound('powerOn');
         this.bootedThisSession = true;
+        // a page that loads in a window nobody is at starts, and then waits with its eye shut like the others
+        if (this.resting) surface.webview.postMessage({ type: 'rest', on: true });
         this.syncPointer();
         break;
       }
@@ -643,11 +761,13 @@ class MiltonController {
         this.announceTracking();
         break;
       case 'poke':
+        this.arrive();
         this.brain.count('pokes');
         this.brain.trigger(message.target === 'eye' ? 'pokeEye' : 'poke');
         break;
       case 'power':
         // the light on the case was clicked
+        this.arrive();
         this.setPower(!!message.on);
         break;
       case 'typing':
@@ -663,6 +783,7 @@ class MiltonController {
       case 'picked':
         // An answer was picked: the click, and then, as in the game, it is typed in key by key.
         if (String(message.id) !== this.certification.pending) break; // to a question no longer being asked
+        this.arrive();
         this.playSound('select');
         this.typeSound(message.at, message.sent, 'reply');
         // any other Milton takes the lines down
@@ -678,9 +799,17 @@ class MiltonController {
         // his eye blinked, woke, dozed off or changed its look
         if (this.heard(surface)) this.playSound('move');
         break;
+      case 'dozed':
+        // nothing had happened for a while (or the window went to the background), and his eye is shut
+        surface.asleep = true;
+        this.syncPointer();
+        break;
       case 'woke':
-        // a remark only when the user woke him, not when he stirred by himself
-        if (!message.self && Number(message.napped) > 60) this.brain.trigger('woke');
+        // when he stirs by himself nobody is there: no remark, and the pointer is still not worth reading
+        if (message.self) break;
+        surface.asleep = false;
+        this.syncPointer();
+        if (Number(message.napped) > 60) this.brain.trigger('woke');
         break;
       case 'error':
         // something threw inside the webview
@@ -698,10 +827,14 @@ class MiltonController {
 
   /* ----------------------------------------------- whole-screen tracking */
 
-  /** Start or stop the helper that reads the pointer, to match the setting, the power switch and whether anybody is in sight. */
+  /**
+   * Start or stop the helper that reads the pointer, to match the setting,
+   * the power switch and whether there is anybody for him to follow it for:
+   * a Milton in sight and awake, in a window that is not in the background.
+   */
   syncPointer() {
     const wanted = this.settings().globalMouseTracking && PointerTracker.supported && !this.poweredOff;
-    if (wanted && this.anyVisible()) {
+    if (wanted && this.attended()) {
       if (this.pointerStopTimer) {
         clearTimeout(this.pointerStopTimer);
         this.pointerStopTimer = null;
@@ -710,11 +843,12 @@ class MiltonController {
     } else if (!wanted) {
       this.stopPointer();
     } else if (this.pointer.running && !this.pointerStopTimer) {
-      // nobody is watching; let the helper go unless a view comes back soon
+      // nobody is watching; let the helper go unless somebody is back soon
       this.pointerStopTimer = setTimeout(() => {
         this.pointerStopTimer = null;
-        if (!this.anyVisible()) this.stopPointer();
-      }, POINTER_GRACE_MS);
+        if (!this.attended()) this.stopPointer();
+      }, GRACE.pointer);
+      if (this.pointerStopTimer.unref) this.pointerStopTimer.unref();
     }
   }
 
@@ -769,4 +903,4 @@ class MiltonController {
   }
 }
 
-module.exports = { MiltonController, VIEW_ID };
+module.exports = { MiltonController, VIEW_ID, GRACE };
