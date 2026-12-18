@@ -24,7 +24,7 @@ It is a fan project inspired by the **Milton Library Assistant** from *The Talos
 
 ## What it does
 
-- **A terminal drawn by hand, pixel by pixel.** Beige case, built-in keyboard, a blue light and a black screen with cream text, like the terminals in the game. The case also comes in dark blue, gold and black, each of which goes with a rank. It fits itself to the size of its panel and works on light and dark themes.
+- **A pixel-art terminal.** Beige case, built-in keyboard, a blue light and a black screen with cream text, like the terminals in the game. The case also comes in dark blue, gold and black, each of which goes with a rank. It fits itself to the size of its panel and works on light and dark themes.
 - **Milton's eye.** It is built out of tiny characters, like the ASCII-art eye of the original, at any size. It blinks three or four times a minute, narrows when he is bored and opens wide when something goes wrong.
 - **He pays attention.** He follows the mouse across the whole screen and the text cursor while you type, and turns towards the panel when a build or a task starts, upwards when a debug session begins, towards the Explorer when you create or delete a file. He does not hang on your every move, though: part of the time he looks wherever he likes.
 - **He rests when nobody is there.** With the VS Code window in the background or minimised his eye shuts: no sounds, no remarks, and nothing reading the mouse. He is back the moment the window is. With the window in front but nothing happening for five minutes he dozes off too; every five minutes he opens his eye for a few seconds, in silence, and shuts it again. Anything you do wakes him at once.

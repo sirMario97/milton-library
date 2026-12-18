@@ -946,6 +946,8 @@ test('controller: in a window that is in the background he rests: no sound, no r
     return Promise.resolve(0);
   };
   controller.sounds.stopTyping = () => heard.push('hush');
+  let warmed = 0;
+  controller.sounds.warm = () => warmed++; // (on Windows it would start the programs that play his sounds)
   const view = makeWebviewHost();
   controller.resolveWebviewView(view);
   view.fromPage({ type: 'ready' });
@@ -998,6 +1000,7 @@ test('controller: in a window that is in the background he rests: no sound, no r
   view.fromPage({ type: 'woke', napped: 200, self: false });
   assert.deepStrictEqual(calls, ['spawn', 'kill', 'spawn']);
   assert.deepStrictEqual(heard, ['move'], 'his eye opening is heard again');
+  assert.ok(warmed >= 1, 'and whatever plays it was started in time');
   assert.strictEqual(controller.lastSaid.event, 'woke');
   assert.strictEqual(controller.watching(), true);
 

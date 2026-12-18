@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 ### Added
 
@@ -13,7 +13,6 @@
 - **What happens by itself is not somebody being there.** A build ending or a command running in the terminal no longer wakes him or keeps him awake. Asleep, he opens his eye to look, says what he has to say without a sound, and shuts it again.
 - A nap of less than a minute ends without the beep of his eye opening.
 - Keys and clicks anywhere in the window count as activity (VS Code 1.89 and later): he no longer dozes off while you work in the terminal.
-
 - **What he says can be read whole.** A sentence that did not fit under his eye used to be shown in pieces of one to three lines, up to a dozen of them in a small panel. Now his eye leaves the screen to the sentence and comes back when it has been read. In the smallest panels, where a long one does not fit even so, it scrolls, and each line stays up for at least 4 seconds. Short remarks are still written under his eye.
 - **He finishes his sentences.** A click or another remark used to cut off the one he was writing. Now a click makes the rest of it appear at once, and another remark waits for its turn.
 - **The question stays in sight** above its answers in more sizes of panel, and where there is no room for both, a click outside the answers has him ask it again.

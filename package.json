@@ -2,7 +2,7 @@
   "name": "milton-library",
   "displayName": "Milton Library (unofficial fan project)",
   "description": "%description%",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "icon": "media/icon.png",
   "galleryBanner": {
     "color": "#17171a",
